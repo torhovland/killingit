@@ -68,6 +68,11 @@ The primitives live in `apps/web/src/components/`:
   the reply, formatted through `FormattedText`. The calendar dialog, the
   activity card and the period review card all show a stored reply through it,
   so the label and spacing cannot drift between them.
+- `AthleteNote` — the athlete's side of a conversation: the label above the
+  note, with an optional action such as `Edit comment` beside it, mirroring
+  `CoachReply` so a reply and its answer read the same way. The activity card,
+  calendar dialog, period review card and coach question card render the
+  athlete's text through it, and the line breaks the athlete typed are kept.
 - `CoachAvatar` — the coach's illustrated avatar: a decorative inline SVG head
   wearing a slightly rotated cap, drawn with the palette utilities and hidden
   from assistive technology. No image asset or hard-coded colour is used.

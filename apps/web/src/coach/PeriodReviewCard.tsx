@@ -3,6 +3,7 @@ import { Bullet } from "../Bullet";
 import { CommentSection } from "../CommentSection";
 import { FormattedText } from "../FormattedText";
 import { useCommentForm } from "../useCommentForm";
+import { AthleteNote } from "../components/AthleteNote";
 import { Card } from "../components/Card";
 import { CoachReply } from "../components/CoachReply";
 
@@ -74,10 +75,10 @@ export function PeriodReviewCard({
           className="flex flex-col gap-1 rounded p-2 text-base"
           data-testid="period-review-weekly-note"
         >
-          <p className="whitespace-pre-line">
-            <span className="font-medium">Your weekly note:</span>{" "}
-            {review.weeklyNote.note}
-          </p>
+          <AthleteNote
+            label="Your weekly note:"
+            text={review.weeklyNote.note}
+          />
           {review.weeklyNote.coachReply && (
             <div
               className="flex flex-col gap-1"

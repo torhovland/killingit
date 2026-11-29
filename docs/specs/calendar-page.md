@@ -206,4 +206,5 @@ API:
 - Web unit tests for the month helpers and render tests for the month grid,
   range controls, week overview boxes, the today ring's clearance inside the
   scrolling grid, and both dialog variants. The `Chip`, `CoachReply`,
-  `activityMetadata` and `formatDistanceKm` helpers have their own unit tests.
+  `AthleteNote`, `activityMetadata` and `formatDistanceKm` helpers have their
+  own unit tests.

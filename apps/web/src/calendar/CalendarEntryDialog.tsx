@@ -9,6 +9,7 @@ import { useTimeZone } from "../TimeZoneContext";
 import { formatPlanDate } from "../plan/formatPlanDate";
 import { showsWeather } from "../plan/sessionWeather";
 import { WeatherSummary } from "../WeatherSummary";
+import { AthleteNote } from "../components/AthleteNote";
 import { Button } from "../components/Button";
 import { CoachReply } from "../components/CoachReply";
 import { Modal } from "../components/Modal";
@@ -120,9 +121,11 @@ function ActivityDetails({ activity }: { activity: CalendarActivity }) {
       )}
 
       {activity.comment && (
-        <p className="text-base" data-testid="calendar-dialog-comment">
-          <span className="font-medium">You:</span> {activity.comment}
-        </p>
+        <AthleteNote
+          label="You:"
+          text={activity.comment}
+          testId="calendar-dialog-comment"
+        />
       )}
       {activity.coachReply && (
         <CoachReply

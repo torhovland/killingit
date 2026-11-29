@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CoachQuestion } from "@killingit/shared";
 import { FormattedText } from "../FormattedText";
 import { SubmitButton } from "../SubmitButton";
+import { AthleteNote } from "../components/AthleteNote";
 import { Card } from "../components/Card";
 import { Textarea } from "../components/Textarea";
 
@@ -61,9 +62,11 @@ export function CoachQuestionCard({
       <FormattedText text={question.question} testId="coach-question-text" />
 
       {shownAnswer !== null && (
-        <p className="text-base" data-testid="coach-question-answer">
-          <span className="font-medium">You:</span> {shownAnswer}
-        </p>
+        <AthleteNote
+          label="You:"
+          text={shownAnswer}
+          testId="coach-question-answer"
+        />
       )}
 
       {shownReply !== null && (
