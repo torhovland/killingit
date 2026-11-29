@@ -23,10 +23,11 @@ sentences. Keep one implementation so a fix reaches both cards.
     activity or review;
   - submitting, editing, cancelling an edit, dismissing with no comment;
   - `submitting`, `dismissing`, `editing`, and `error` state.
-- A `CommentSection` presentational component that renders the saved comment,
-  the `Edit comment` action, an optional reply slot, and the comment form. Test
-  ids are derived from a per-card prefix (`activity`, `period-review`) so the
-  existing markup contract is unchanged.
+- A `CommentSection` presentational component that renders the saved comment
+  (through `AthleteNote`, so its `You:` label sits above the text like the
+  coach's), the `Edit comment` action, an optional reply slot, and the comment
+  form. Test ids are derived from a per-card prefix (`activity`, `period-review`)
+  so the existing markup contract is unchanged.
 - Both cards consume the hook and the component. Each card supplies only its
   own labels, textarea id, test-id prefix, submit payload, and dismiss error
   sentence.

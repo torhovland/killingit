@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SubmitButton } from "./SubmitButton";
 import type { CommentFormState } from "./useCommentForm";
+import { AthleteNote } from "./components/AthleteNote";
 import { Button } from "./components/Button";
 import { Textarea } from "./components/Textarea";
 
@@ -34,22 +35,25 @@ export function CommentSection({
   return (
     <>
       {form.shownComment && (
-        <div className="flex flex-wrap items-baseline gap-2 text-base">
-          <p data-testid={`${testIdPrefix}-comment`}>
-            <span className="font-medium">You:</span> {form.shownComment}
-          </p>
-          {editable && !form.editing && (
-            <Button
-              type="button"
-              variant="link"
-              size="none"
-              onClick={form.edit}
-              data-testid={`${testIdPrefix}-comment-edit`}
-            >
-              Edit comment
-            </Button>
-          )}
-        </div>
+        <AthleteNote
+          label="You:"
+          text={form.shownComment}
+          testId={`${testIdPrefix}-comment`}
+          action={
+            editable &&
+            !form.editing && (
+              <Button
+                type="button"
+                variant="link"
+                size="none"
+                onClick={form.edit}
+                data-testid={`${testIdPrefix}-comment-edit`}
+              >
+                Edit comment
+              </Button>
+            )
+          }
+        />
       )}
 
       {children}
