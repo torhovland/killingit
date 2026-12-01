@@ -2,10 +2,18 @@ import { loadAnalyzedActivities } from "../coaching/activities.js";
 import type { ActivityFeed } from "../coaching/feed/presenter.js";
 import { MAX_ANALYZED_ACTIVITIES } from "../coaching/activityStore.js";
 import {
-  buildAthleteReadingSource,
+  athleteReadingPending,
+  buildAthleteReadingRead,
   syncAthleteReading,
+  type AthleteReadingInputs,
 } from "../coaching/athleteReading.js";
+import {
+  dbAthleteReadingStore,
+  EMPTY_ATHLETE_READING_STATE,
+  fullReadingDue,
+} from "../coaching/athleteReadingState.js";
 import { loadLlmClient, type LlmClient } from "../llm/client.js";
+import { loadThresholdHistoryForUser } from "../metrics/store.js";
 import type { QuestionAnswerStore } from "../questions/answers.js";
 import {
   dbCoachingSurveyAdjustmentStore,
@@ -18,7 +26,6 @@ import {
   type AnalyzedActivity,
   type AthleteLocation,
 } from "@killingit/shared";
-import { athleteTextChanged } from "./athleteText.js";
 import { loadAnsweredCoachQuestions } from "./coachQuestions.js";
 import { planFailureMessage } from "./failure.js";
 import { GenerationSupersededError } from "./generation.js";
@@ -177,17 +184,46 @@ export async function loadPlanGenerationContext(
 /** The dependencies the athlete-reading phase reads. */
 type AthleteReadingDependencies = Pick<
   PlanTriggerDependencies,
-  "syncAthleteReading" | "generations"
+  | "syncAthleteReading"
+  | "generations"
+  | "athleteReadingState"
+  | "loadThresholdHistory"
 >;
 
 /**
- * Reads the athlete's own words when the last plan build did not. A new day, a
- * forecast change or a new synced activity does not change what the athlete
- * wrote, so the model task is skipped. A reply that judged the new comment,
- * note, manual entry or review as carrying no measurement or dated event also
- * skips it; profile answers always run because no reply reads them. The run is
- * fenced afterwards because the reading is slow enough for a newer run to
- * supersede it.
+ * The threshold measures already stored, so the coach reuses their sport,
+ * measure, label, unit and kind. A failed read is fail-open: the reading still
+ * runs without the hint.
+ */
+async function loadKnownThresholds(
+  deps: AthleteReadingDependencies,
+  userId: number,
+  today: string,
+): Promise<AthleteReadingInputs["knownThresholds"]> {
+  try {
+    const history = await (
+      deps.loadThresholdHistory ?? loadThresholdHistoryForUser
+    )(userId, today);
+    return history.summaries;
+  } catch (err) {
+    console.error(
+      "[athlete-reading] could not read the known thresholds:",
+      err,
+    );
+    return undefined;
+  }
+}
+
+/**
+ * Reads the athlete's own words when the watermark has not consumed them. A new
+ * day, a forecast change or a new synced activity does not change what the
+ * athlete wrote, so the model task is skipped. A reply that judged the new
+ * comment, note, manual entry or review as carrying no measurement or dated
+ * event also skips it for this run; the unread entry stays behind the watermark
+ * and a later run reads it as a cheap delta. A changed profile answer always
+ * runs the reading because no reply reads the profile. The run is fenced
+ * afterwards because the reading is slow enough for a newer run to supersede
+ * it.
  */
 export async function syncAthleteReadingIfChanged(
   deps: AthleteReadingDependencies,
@@ -196,52 +232,75 @@ export async function syncAthleteReadingIfChanged(
 ): Promise<void> {
   const { userId, today, runId, signal } = run;
   const { plan, answers, coachingInputs, coachAnswers, llm } = loaded;
-  const shouldRead = athleteTextChanged({
-    planGeneratedAt: plan?.generatedAt ?? null,
-    planAnswersUpdatedAt: plan?.answersUpdatedAt ?? null,
-    planCoachingInputsUpdatedAt: plan?.coachingInputsUpdatedAt ?? null,
+  const readingState = deps.athleteReadingState ?? dbAthleteReadingStore;
+  const inputs: AthleteReadingInputs = {
     answers,
-    coachingInputsUpdatedAt: coachingInputs.updatedAt,
-    coachAnswers,
-  });
-  if (!shouldRead) {
+    activityComments: coachingInputs.activityComments,
+    manualActivities: coachingInputs.manualActivities,
+    weeklyNotes: coachingInputs.weeklyNotes ?? [],
+    periodReviews: coachingInputs.periodReviews,
+    coachQuestionAnswers: coachAnswers.map((answer) => ({
+      id: answer.id,
+      question: answer.question,
+      answer: answer.answer ?? "",
+      answeredAt: answer.answeredAt,
+    })),
+  };
+
+  let state = EMPTY_ATHLETE_READING_STATE;
+  let stateLoadFailed = false;
+  try {
+    state = await readingState.load(userId);
+  } catch (err) {
+    stateLoadFailed = true;
+    console.error("[athlete-reading] could not read the watermark:", err);
+  }
+
+  if (
+    !stateLoadFailed &&
+    !athleteReadingPending(inputs, state.watermark, today)
+  ) {
     return;
   }
   // A failed or absent reply leaves the signal undefined, so a missed
   // measurement still fails open. Profile answers have no reply of their own.
   const answersChanged = planIsStale(
-    plan?.answersUpdatedAt ?? null,
+    state.watermark,
     latestAnswerTimestamp(answers),
   );
-  if (run.athleteReadingNeeded === false && !answersChanged) {
+  if (
+    !stateLoadFailed &&
+    run.athleteReadingNeeded === false &&
+    !answersChanged
+  ) {
     return;
   }
+
+  // A first read, a plan rebuild and a read after the reconciliation interval
+  // send the whole history; every other read sends only the unread entries.
+  const full =
+    stateLoadFailed || plan === null || fullReadingDue(state, new Date());
+  const read = buildAthleteReadingRead(
+    {
+      ...inputs,
+      knownThresholds: await loadKnownThresholds(deps, userId, today),
+    },
+    today,
+    full ? null : state.watermark,
+  );
   // One reading covers the measurements, goals and events the athlete states
   // in their own words. Reading is a model task, not a phrase list.
   await (deps.syncAthleteReading ?? syncAthleteReading)({
     userId,
     today,
-    source: buildAthleteReadingSource(
-      {
-        answers,
-        activityComments: coachingInputs.activityComments,
-        manualActivities: coachingInputs.manualActivities,
-        weeklyNotes: coachingInputs.weeklyNotes ?? [],
-        periodReviews: coachingInputs.periodReviews,
-        coachQuestionAnswers: coachAnswers.map((answer) => ({
-          question: answer.question,
-          answer: answer.answer ?? "",
-          answeredAt: answer.answeredAt,
-        })),
-      },
-      today,
-    ),
+    read,
     provider: llm.provider,
     credentials: {
       apiKey: llm.apiKey,
       model: llm.dailyModel,
       signal,
     },
+    dependencies: { readingState },
   });
   await ensureGenerationCurrent({
     userId,

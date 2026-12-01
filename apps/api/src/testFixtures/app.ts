@@ -4,6 +4,10 @@ import type {
   PlanGenerationStatus,
 } from "@killingit/shared";
 import type { ActivityFeed } from "../coaching/feed/presenter.js";
+import {
+  EMPTY_ATHLETE_READING_STATE,
+  type AthleteReadingStore,
+} from "../coaching/athleteReadingState.js";
 import type { AppDependencies } from "../dependencies.js";
 import { createApp } from "../index.js";
 import type { CoachingInputs } from "../plans/inputs.js";
@@ -44,6 +48,12 @@ const emptySurveyAdjustments: CoachingSurveyAdjustmentStore = {
   listForUser: () => Promise.resolve([]),
   append: () => Promise.resolve(),
   clearConsumed: () => Promise.resolve(),
+};
+
+/** A reading watermark a route test starts from, so nothing touches the database. */
+const emptyAthleteReadingState: AthleteReadingStore = {
+  load: () => Promise.resolve(EMPTY_ATHLETE_READING_STATE),
+  record: () => Promise.resolve(),
 };
 
 /** Coaching inputs a route test reads as empty unless it overrides them. */
@@ -308,6 +318,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
       (() => Promise.resolve({ weight: [], bodyFat: [] })),
     recordUserBodyMetrics: options.recordUserBodyMetrics,
     syncAthleteReading: () => Promise.resolve(null),
+    athleteReadingState: emptyAthleteReadingState,
     planTriggerDebounceMs: 0,
     loadEvents: () => Promise.resolve(options.events ?? []),
     loadDiet: () => Promise.resolve(null),

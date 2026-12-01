@@ -2,6 +2,7 @@ import type { ActivityFeed } from "../coaching/feed/presenter.js";
 import { latestActivityAnalysisSince } from "../coaching/analysisRuns.js";
 import { MAX_ANALYZED_ACTIVITIES } from "../coaching/activityStore.js";
 import type { syncAthleteReading } from "../coaching/athleteReading.js";
+import type { AthleteReadingStore } from "../coaching/athleteReadingState.js";
 import { captureCompletedPeriodReviews } from "../coaching/periodReviews.js";
 import { reportError } from "../instrumentation/reportError.js";
 import { markPlanPromptsFailed } from "../llm/callStore.js";
@@ -59,6 +60,8 @@ export interface PlanTriggerDependencies extends PlanInputDependencies {
   loadActivities?: ((userId: number) => Promise<ActivityFeed>) | undefined;
   /** Injectable for route tests; defaults to the coach reading the text. */
   syncAthleteReading?: typeof syncAthleteReading | undefined;
+  /** Reading watermark, injectable for DB-free plan tests. */
+  athleteReadingState?: AthleteReadingStore | undefined;
   /** Injectable for tests; defaults to waiting for a newer analysis pass. */
   latestActivityAnalysisSince?: typeof latestActivityAnalysisSince | undefined;
   /** Injectable for tests; defaults to the database-backed review writer. */

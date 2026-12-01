@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { AthleteLocation } from "@killingit/shared";
 import type { syncAthleteReading } from "../coaching/athleteReading.js";
+import {
+  EMPTY_ATHLETE_READING_STATE,
+  type AthleteReadingState,
+  type AthleteReadingStore,
+} from "../coaching/athleteReadingState.js";
 import type { ActivityFeed } from "../coaching/feed/presenter.js";
 import type { LlmClient } from "../llm/client.js";
 import type { StoredAthleteQuestion } from "../questions/answers.js";
@@ -71,6 +76,23 @@ const surveyAdjustmentStore: CoachingSurveyAdjustmentStore = {
   append: () => Promise.resolve(),
   clearConsumed: () => Promise.resolve(),
 };
+
+/** An in-memory reading watermark for a plan-run test. */
+function readingState(
+  initial: AthleteReadingState = EMPTY_ATHLETE_READING_STATE,
+): { store: AthleteReadingStore; state: AthleteReadingState } {
+  const state = { ...initial };
+  return {
+    state,
+    store: {
+      load: () => Promise.resolve({ ...state }),
+      record: (_userId, input) => {
+        state.watermark = input.watermark;
+        return Promise.resolve();
+      },
+    },
+  };
+}
 
 const answer: StoredAthleteQuestion = {
   id: 1,
@@ -302,10 +324,29 @@ describe("syncAthleteReadingIfChanged", () => {
       return isCurrent(userId, runId);
     };
     const reads: Parameters<typeof syncAthleteReading>[0][] = [];
+    const reading = readingState();
 
     await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: reading.store,
+        loadThresholdHistory: () =>
+          Promise.resolve({
+            points: [],
+            timelines: [],
+            summaries: [
+              {
+                sport: "cycling",
+                measure: "ftp",
+                label: "FTP",
+                unit: "W",
+                kind: "power",
+                value: 250,
+                date: "2026-11-01",
+                source: "user",
+              },
+            ],
+          }),
         syncAthleteReading: (input) => {
           order.push("read");
           reads.push(input);
@@ -337,12 +378,20 @@ describe("syncAthleteReadingIfChanged", () => {
       model: "test-model",
       signal: run.signal,
     });
-    expect(reads[0]?.source.entries).toEqual([
-      { date: "2026-11-09", label: "weekly note", text: "Race next week." },
+    expect(reads[0]?.read.source.entries).toEqual([
+      {
+        date: "2026-11-09",
+        label: "weekly note",
+        text: "Race next week.",
+        source: "weekly_note:2026-11-09",
+      },
     ]);
+    // A plan with no stored plan is a rebuild, so the first read is full.
+    expect(reads[0]?.read.full).toBe(true);
+    expect(reads[0]?.read.source.knownThresholds?.[0]?.measure).toBe("ftp");
   });
 
-  it("skips the reading when the stored plan already read the text", async () => {
+  it("skips the reading when the watermark has consumed the text", async () => {
     const generations = new MemoryGenerationStore();
     await generations.begin(run.userId, run.runId);
     let reads = 0;
@@ -352,10 +401,17 @@ describe("syncAthleteReadingIfChanged", () => {
       fences += 1;
       return isCurrent(userId, runId);
     };
+    const reading = readingState({
+      watermark: new Date("2026-11-12T00:00:00Z"),
+      lastFullReadAt: new Date("2026-11-02T09:00:00Z"),
+    });
 
     await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: reading.store,
+        loadThresholdHistory: () =>
+          Promise.resolve({ points: [], timelines: [], summaries: [] }),
         syncAthleteReading: () => {
           reads += 1;
           return Promise.resolve(null);
@@ -376,10 +432,17 @@ describe("syncAthleteReadingIfChanged", () => {
     const generations = new MemoryGenerationStore();
     await generations.begin(run.userId, run.runId);
     let reads = 0;
+    const reading = readingState({
+      watermark: new Date("2026-11-01T10:00:00Z"),
+      lastFullReadAt: new Date("2026-11-01T10:00:00Z"),
+    });
 
     await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: reading.store,
+        loadThresholdHistory: () =>
+          Promise.resolve({ points: [], timelines: [], summaries: [] }),
         syncAthleteReading: () => {
           reads += 1;
           return Promise.resolve(null);
@@ -410,14 +473,72 @@ describe("syncAthleteReadingIfChanged", () => {
     expect(reads).toBe(0);
   });
 
+  it("reads a reply-vetoed entry on a later run", async () => {
+    const generations = new MemoryGenerationStore();
+    await generations.begin(run.userId, run.runId);
+    const reads: Parameters<typeof syncAthleteReading>[0][] = [];
+    const reading = readingState({
+      watermark: new Date("2026-11-01T10:00:00Z"),
+      lastFullReadAt: new Date(),
+    });
+    const loaded = loadedContext({
+      plan: makeStoredPlan(makePlan(), new Date("2026-11-02T09:00:00Z")),
+      answers: [answer],
+      coachingInputs: {
+        ...emptyInputs,
+        weeklyNotes: [
+          {
+            weekStartDate: "2026-11-09",
+            note: "Felt fine.",
+            updatedAt: new Date("2026-11-10T09:00:00Z"),
+          },
+        ],
+      },
+    });
+    const deps = {
+      generations,
+      athleteReadingState: reading.store,
+      loadThresholdHistory: () =>
+        Promise.resolve({ points: [], timelines: [], summaries: [] }),
+      syncAthleteReading: (input: Parameters<typeof syncAthleteReading>[0]) => {
+        reads.push(input);
+        return Promise.resolve(null);
+      },
+    };
+
+    await syncAthleteReadingIfChanged(deps, loaded, {
+      ...run,
+      athleteReadingNeeded: false,
+    });
+    await syncAthleteReadingIfChanged(deps, loaded, run);
+
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.read.full).toBe(false);
+    expect(reads[0]?.read.source.entries).toEqual([
+      {
+        date: "2026-11-09",
+        label: "weekly note",
+        text: "Felt fine.",
+        source: "weekly_note:2026-11-09",
+      },
+    ]);
+  });
+
   it("still reads a changed profile answer when the reply says none", async () => {
     const generations = new MemoryGenerationStore();
     await generations.begin(run.userId, run.runId);
     let reads = 0;
+    const reading = readingState({
+      watermark: new Date("2026-10-01T09:00:00Z"),
+      lastFullReadAt: new Date("2026-10-01T09:00:00Z"),
+    });
 
     await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: reading.store,
+        loadThresholdHistory: () =>
+          Promise.resolve({ points: [], timelines: [], summaries: [] }),
         syncAthleteReading: () => {
           reads += 1;
           return Promise.resolve(null);
@@ -449,6 +570,9 @@ describe("syncAthleteReadingIfChanged", () => {
     const failure = await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: readingState().store,
+        loadThresholdHistory: () =>
+          Promise.resolve({ points: [], timelines: [], summaries: [] }),
         syncAthleteReading: () => {
           controller.abort();
           return Promise.resolve(null);
@@ -469,6 +593,9 @@ describe("syncAthleteReadingIfChanged", () => {
     const failure = await syncAthleteReadingIfChanged(
       {
         generations,
+        athleteReadingState: readingState().store,
+        loadThresholdHistory: () =>
+          Promise.resolve({ points: [], timelines: [], summaries: [] }),
         syncAthleteReading: () => Promise.resolve(null),
       },
       loadedContext(),
