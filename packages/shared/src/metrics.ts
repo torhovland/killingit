@@ -216,6 +216,11 @@ export const athleteMetricStatementSchema = z.object({
   thresholds: z
     .array(athleteThresholdStatementSchema.omit({ date: true }))
     .default([]),
+  /**
+   * The reading source entry the statement came from, such as
+   * `activity_comment:123`. Null when the coach did not name one.
+   */
+  source: z.string().trim().min(1).max(120).nullable().optional(),
 });
 
 export type AthleteMetricStatement = z.infer<

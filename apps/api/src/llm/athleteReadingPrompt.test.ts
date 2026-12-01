@@ -20,6 +20,7 @@ const source: AthleteReadingSource = {
       date: "2026-10-30",
       label: "activity comment",
       text: "Training camp from 2 to 5 November. Weighed 88.4 kg.",
+      source: "activity_comment:12",
     },
   ],
   today: "2026-11-04",
@@ -49,6 +50,7 @@ describe("athlete reading prompt", () => {
     expect(system).toContain('"events"');
     expect(system).toContain('"startDate"');
     expect(system).toContain('"endDate"');
+    expect(system).toContain('"source"');
     expect(system).toContain('"coachQuestion"');
   });
 
@@ -61,8 +63,9 @@ describe("athlete reading prompt", () => {
     );
     expect(prompt).toContain("The Oslo Marathon");
     expect(prompt).toContain(
-      "- 2026-10-30 (activity comment): Training camp from 2 to 5 November. Weighed 88.4 kg.",
+      "- 2026-10-30 (activity comment) [source: activity_comment:12]: Training camp from 2 to 5 November. Weighed 88.4 kg.",
     );
+    expect(prompt).toContain('Use "profile" as the source');
     expect(prompt).toContain("Report nothing without a date");
   });
 
@@ -74,6 +77,24 @@ describe("athlete reading prompt", () => {
     expect(messages[0]?.content).toContain(GLOBAL_PROMPT_RULES);
     expect(messages[1]?.role).toBe("user");
     expect(messages[1]?.content).toContain("Oslo Marathon");
+  });
+
+  it("lists the thresholds already stored", () => {
+    const prompt = userPrompt({
+      ...source,
+      knownThresholds: [
+        {
+          sport: "cycling",
+          measure: "ftp",
+          label: "FTP",
+          unit: "W",
+          kind: "power",
+        },
+      ],
+    });
+
+    expect(prompt).toContain("Threshold measures already stored");
+    expect(prompt).toContain("- cycling / ftp: FTP (W, power)");
   });
 
   it("says so when the athlete wrote nothing else", () => {

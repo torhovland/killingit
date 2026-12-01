@@ -11,7 +11,19 @@ import {
   type MetricSource,
   type ThresholdSummary,
 } from "@killingit/shared";
-import { and, asc, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  notInArray,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from "drizzle-orm";
 import { db, type DbExecutor } from "../db/index.js";
 import {
   athleteMetrics,
@@ -19,6 +31,12 @@ import {
   type NewAthleteMetricRow,
   type NewAthleteThresholdRow,
 } from "../db/schema.js";
+import {
+  deltaReadingDelete,
+  FULL_READ_SCOPE,
+  readingSourceOf,
+  type AthleteReadingWriteScope,
+} from "../coaching/readingWriteScope.js";
 import type { BodyMetricHistory } from "../llm/profileContext.js";
 import {
   buildThresholdTimelines,
@@ -32,6 +50,8 @@ type MetricWrite = {
   metric: AthleteMetric;
   date: string;
   value: number;
+  /** The reading source that produced the value; null for a non-reading write. */
+  readingSource?: string | null;
 };
 
 /** One dated threshold value in a batched write. */
@@ -43,6 +63,8 @@ type ThresholdWrite = {
   kind: AthleteThresholdStatement["kind"];
   date: string;
   value: number;
+  /** The reading source that produced the value; null for a non-reading write. */
+  readingSource?: string | null;
 };
 
 /**
@@ -180,7 +202,9 @@ async function recordCoachThresholds(
           ),
         ),
       );
-    await recordThresholdBatch(tx, userId, "coach", ["user", "garmin"], writes);
+    await recordThresholdBatch(tx, userId, "coach", writes, {
+      keepSources: ["user", "garmin"],
+    });
   });
 }
 
@@ -195,7 +219,9 @@ export async function recordGarminBodyMetrics(
   const writes = samples.flatMap((sample) =>
     bodyWrites(sample.date, sample.weightKg, sample.bodyFatPercent),
   );
-  await recordMetricBatch(db, userId, "garmin", ["user"], writes);
+  await recordMetricBatch(db, userId, "garmin", writes, {
+    keepSources: ["user"],
+  });
 }
 
 /**
@@ -211,12 +237,12 @@ export async function recordGarminFtp(
     db,
     userId,
     "garmin",
-    ["user"],
     samples.map((sample) => ({
       ...FTP_THRESHOLD,
       date: sample.date,
       value: sample.watts,
     })),
+    { keepSources: ["user"] },
   );
 }
 
@@ -234,7 +260,7 @@ export async function recordUserBodyMetrics(
   },
 ): Promise<void> {
   const writes = bodyWrites(input.date, input.weightKg, input.bodyFatPercent);
-  await recordMetricBatch(db, userId, "user", [], writes);
+  await recordMetricBatch(db, userId, "user", writes);
 }
 
 /**
@@ -253,7 +279,9 @@ export async function recordCoachBodyMetrics(
     .flatMap((point) =>
       bodyWrites(point.date, point.weightKg, point.bodyFatPercent),
     );
-  await recordMetricBatch(db, userId, "coach", ["user", "garmin"], writes);
+  await recordMetricBatch(db, userId, "coach", writes, {
+    keepSources: ["user", "garmin"],
+  });
 }
 
 /**
@@ -267,9 +295,10 @@ async function recordMetricBatch(
   executor: DbExecutor,
   userId: number,
   source: MetricSource,
-  keepSources: readonly MetricSource[],
   writes: readonly MetricWrite[],
+  options: { keepSources?: readonly MetricSource[] } = {},
 ): Promise<void> {
+  const keepSources = options.keepSources ?? [];
   const now = new Date();
   const rows = new Map<string, NewAthleteMetricRow>();
   for (const write of writes) {
@@ -277,6 +306,7 @@ async function recordMetricBatch(
       userId,
       metric: write.metric,
       source,
+      readingSource: write.readingSource ?? null,
       date: write.date,
       value: write.value,
       updatedAt: now,
@@ -296,10 +326,11 @@ async function recordMetricBatch(
       ],
       set: {
         source,
+        readingSource: sql`excluded.reading_source`,
         value: sql`excluded.value`,
         updatedAt: now,
       },
-      where: notInArray(athleteMetrics.source, [...keepSources]),
+      where: writePrecedence(athleteMetrics.source, keepSources),
     });
 }
 
@@ -312,9 +343,10 @@ async function recordThresholdBatch(
   executor: DbExecutor,
   userId: number,
   source: MetricSource,
-  keepSources: readonly MetricSource[],
   writes: readonly ThresholdWrite[],
+  options: { keepSources?: readonly MetricSource[] } = {},
 ): Promise<void> {
+  const keepSources = options.keepSources ?? [];
   const now = new Date();
   const rows = new Map<string, NewAthleteThresholdRow>();
   for (const write of writes) {
@@ -328,6 +360,7 @@ async function recordThresholdBatch(
       unit: write.unit,
       kind: write.kind,
       source,
+      readingSource: write.readingSource ?? null,
       date: write.date,
       value: write.value,
       updatedAt: now,
@@ -351,11 +384,23 @@ async function recordThresholdBatch(
         unit: sql`excluded.unit`,
         kind: sql`excluded.kind`,
         source,
+        readingSource: sql`excluded.reading_source`,
         value: sql`excluded.value`,
         updatedAt: now,
       },
-      where: notInArray(athleteThresholds.source, [...keepSources]),
+      where: writePrecedence(athleteThresholds.source, keepSources),
     });
+}
+
+/** The upsert's update guard: a stronger stored source keeps its value. */
+function writePrecedence(
+  sourceColumn: AnyColumn,
+  keepSources: readonly MetricSource[],
+): SQL {
+  if (keepSources.length === 0) {
+    return sql`true`;
+  }
+  return notInArray(sourceColumn, [...keepSources]);
 }
 
 /** Canonical lower-snake key so "FTP" and "ftp" are the same measure. */
@@ -369,14 +414,16 @@ function normalizeMeasure(measure: string): string {
 }
 
 /**
- * Stores the measurements the coach read from the athlete's own words. A
- * successful read reports everything the athlete has ever stated, so it
- * replaces the `user` points of every threshold measure (and body metric) it
- * reported: a value the athlete later edits out of a comment disappears
- * instead of lingering. Garmin measurements and coach estimates are left
- * alone, and a measure the read says nothing about is untouched.
+ * Stores the measurements the coach read from the athlete's own words.
  *
- * The delete and the inserts share one transaction, so a failed write or a
+ * A full read replaces the reading-produced values of every measure type it
+ * reports, because its answer is authoritative. A delta read deletes only the
+ * values its own sources produced, plus any value whose source entry no longer
+ * exists, so the rest of the history survives. Garmin measurements and coach
+ * estimates are left alone; a hand-entered value on a measure and day the read
+ * reports is replaced, as before.
+ *
+ * The deletes and the inserts share one transaction, so a failed write or a
  * crash cannot leave the athlete's stated values empty, and no reader sees the
  * series between the two. Each table is written with one batched insert; when
  * the read reports the same measure twice for a day the later statement wins,
@@ -386,8 +433,10 @@ export async function recordAthleteMetricStatements(
   userId: number,
   statements: readonly AthleteMetricStatement[],
   throughDate: string,
+  scope: AthleteReadingWriteScope = FULL_READ_SCOPE,
 ): Promise<void> {
   const current = statements.filter((entry) => entry.date <= throughDate);
+  const allowed = new Set(scope.origins);
   const reportedMetrics = new Set<AthleteMetric>();
   if (current.some((entry) => entry.weightKg !== null)) {
     reportedMetrics.add("weight");
@@ -399,28 +448,21 @@ export async function recordAthleteMetricStatements(
     string,
     Pick<AthleteThreshold, "sport" | "measure">
   >();
-  for (const statement of current) {
-    for (const threshold of statement.thresholds) {
-      const sport = activitySport(threshold.sport ?? "other");
-      const measure = normalizeMeasure(threshold.measure);
-      reportedThresholds.set(`${sport}\u0000${measure}`, {
-        sport,
-        measure,
-      });
-    }
-  }
-
   const metricWrites: MetricWrite[] = [];
   const thresholdWrites: ThresholdWrite[] = [];
   for (const statement of current) {
+    const readingSource = readingSourceOf(statement.source, allowed);
     metricWrites.push(
       ...bodyWrites(
         statement.date,
         statement.weightKg,
         statement.bodyFatPercent,
-      ),
+      ).map((write) => ({ ...write, readingSource })),
     );
     for (const threshold of statement.thresholds) {
+      const sport = activitySport(threshold.sport ?? "other");
+      const measure = normalizeMeasure(threshold.measure);
+      reportedThresholds.set(`${sport}\u0000${measure}`, { sport, measure });
       thresholdWrites.push({
         sport: threshold.sport ?? "other",
         measure: threshold.measure,
@@ -429,44 +471,68 @@ export async function recordAthleteMetricStatements(
         kind: threshold.kind,
         date: statement.date,
         value: threshold.value,
+        readingSource,
       });
     }
   }
 
   await db.transaction(async (tx) => {
-    if (reportedMetrics.size > 0) {
-      await tx
-        .delete(athleteMetrics)
-        .where(
+    if (scope.full) {
+      // The full answer is authoritative for the measure types it reports. A
+      // hand-entered body value has no reading source, so it survives.
+      if (reportedMetrics.size > 0) {
+        await tx
+          .delete(athleteMetrics)
+          .where(
+            and(
+              eq(athleteMetrics.userId, userId),
+              inArray(athleteMetrics.metric, [...reportedMetrics]),
+              eq(athleteMetrics.source, "user"),
+              isNotNull(athleteMetrics.readingSource),
+            ),
+          );
+      }
+      const thresholdConditions = [...reportedThresholds.values()].map(
+        (threshold) =>
           and(
-            eq(athleteMetrics.userId, userId),
-            inArray(athleteMetrics.metric, [...reportedMetrics]),
-            eq(athleteMetrics.source, "user"),
+            eq(athleteThresholds.sport, threshold.sport),
+            eq(athleteThresholds.measure, threshold.measure),
           ),
-        );
-    }
-    const thresholdConditions = [...reportedThresholds.values()].map(
-      (threshold) =>
-        and(
-          eq(athleteThresholds.sport, threshold.sport),
-          eq(athleteThresholds.measure, threshold.measure),
-        ),
-    );
-    if (thresholdConditions.length > 0) {
-      await tx
-        .delete(athleteThresholds)
-        .where(
-          and(
-            eq(athleteThresholds.userId, userId),
-            eq(athleteThresholds.source, "user"),
-            or(...thresholdConditions),
-          ),
-        );
+      );
+      if (thresholdConditions.length > 0) {
+        await tx
+          .delete(athleteThresholds)
+          .where(
+            and(
+              eq(athleteThresholds.userId, userId),
+              eq(athleteThresholds.source, "user"),
+              or(...thresholdConditions),
+            ),
+          );
+      }
+    } else {
+      const metricDelete = deltaReadingDelete(
+        userId,
+        athleteMetrics.userId,
+        athleteMetrics.readingSource,
+        scope,
+      );
+      if (metricDelete !== null) {
+        await tx.delete(athleteMetrics).where(metricDelete);
+      }
+      const thresholdDelete = deltaReadingDelete(
+        userId,
+        athleteThresholds.userId,
+        athleteThresholds.readingSource,
+        scope,
+      );
+      if (thresholdDelete !== null) {
+        await tx.delete(athleteThresholds).where(thresholdDelete);
+      }
     }
 
-    // The athlete's own words always win, so nothing is kept from the stored row.
-    await recordMetricBatch(tx, userId, "user", [], metricWrites);
-    await recordThresholdBatch(tx, userId, "user", [], thresholdWrites);
+    await recordMetricBatch(tx, userId, "user", metricWrites);
+    await recordThresholdBatch(tx, userId, "user", thresholdWrites);
   });
 }
 

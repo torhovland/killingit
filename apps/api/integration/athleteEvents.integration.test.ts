@@ -4,7 +4,9 @@ import type { AthleteEvent } from "@killingit/shared";
 import {
   eventKey,
   loadAthleteEvents,
+  recordAthleteEventReading,
   replaceAthleteEvents,
+  type SourcedAthleteEvent,
 } from "../src/events/store.js";
 import { dbUserStore } from "../src/users/store.js";
 import { countRows } from "./database.js";
@@ -132,6 +134,100 @@ describe("athlete events", () => {
 
     expect(await loadAthleteEvents(owner.id)).toEqual([]);
     expect(await loadAthleteEvents(other.id)).toEqual([DISTANCE_GOAL]);
+    expect(await countRows("athlete_events")).toBe(1);
+  });
+
+  it("replaces only the re-read source's events in a delta", async () => {
+    const user = await dbUserStore.ensureUser("auth0|events-delta");
+    const marathon: SourcedAthleteEvent = {
+      ...MARATHON,
+      source: "weekly_note:2026-10-27",
+    };
+    const goal: SourcedAthleteEvent = {
+      ...DISTANCE_GOAL,
+      source: "activity_comment:1",
+    };
+    await recordAthleteEventReading(user.id, [marathon, goal], {
+      origins: ["weekly_note:2026-10-27", "activity_comment:1"],
+      knownSources: ["weekly_note:2026-10-27", "activity_comment:1", "profile"],
+      full: true,
+    });
+
+    // The weekly note is edited: its old event goes, the comment's stays.
+    const renamed: SourcedAthleteEvent = {
+      startDate: "2027-03-14",
+      endDate: null,
+      title: "Oslo Marathon 2027",
+      kind: "race",
+      source: "weekly_note:2026-10-27",
+    };
+    await recordAthleteEventReading(user.id, [renamed], {
+      origins: ["weekly_note:2026-10-27"],
+      knownSources: ["weekly_note:2026-10-27", "activity_comment:1", "profile"],
+      full: false,
+    });
+
+    expect(await loadAthleteEvents(user.id)).toEqual([
+      DISTANCE_GOAL,
+      {
+        startDate: "2027-03-14",
+        endDate: null,
+        title: "Oslo Marathon 2027",
+        kind: "race",
+      },
+    ]);
+  });
+
+  it("sweeps the events of a source entry that no longer exists", async () => {
+    const user = await dbUserStore.ensureUser("auth0|events-orphan");
+    await recordAthleteEventReading(
+      user.id,
+      [
+        { ...MARATHON, source: "weekly_note:2026-10-27" },
+        { ...DISTANCE_GOAL, source: "activity_comment:1" },
+      ],
+      {
+        origins: ["weekly_note:2026-10-27", "activity_comment:1"],
+        knownSources: [
+          "weekly_note:2026-10-27",
+          "activity_comment:1",
+          "profile",
+        ],
+        full: true,
+      },
+    );
+
+    // The weekly note was deleted; only the comment still exists.
+    await recordAthleteEventReading(user.id, [], {
+      origins: ["profile"],
+      knownSources: ["profile", "activity_comment:1"],
+      full: false,
+    });
+
+    expect(await loadAthleteEvents(user.id)).toEqual([DISTANCE_GOAL]);
+  });
+
+  it("keeps an event another source already stored", async () => {
+    const user = await dbUserStore.ensureUser("auth0|events-shared-key");
+    await recordAthleteEventReading(
+      user.id,
+      [
+        { ...MARATHON, source: "weekly_note:2026-10-27" },
+        { ...MARATHON, source: "weekly_note:2026-11-03" },
+      ],
+      {
+        origins: ["weekly_note:2026-10-27", "weekly_note:2026-11-03"],
+        knownSources: [
+          "weekly_note:2026-10-27",
+          "weekly_note:2026-11-03",
+          "profile",
+        ],
+        full: true,
+      },
+    );
+
+    // The second source produced the same event, so it does not add a second row.
+    expect(await loadAthleteEvents(user.id)).toEqual([MARATHON]);
     expect(await countRows("athlete_events")).toBe(1);
   });
 });

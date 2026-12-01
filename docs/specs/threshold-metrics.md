@@ -44,7 +44,11 @@ migration `0054_cultured_dracula.sql` removes the stale `ftp` value from
 Storing a read is atomic. `recordAthleteMetricStatements` deletes the `user`
 points of the reported measures and writes the new ones in one transaction,
 using one batched insert per table; a failed write keeps the athlete's previous
-values and no reader sees the series between the delete and the insert.
+values and no reader sees the series between the delete and the insert. A delta
+read deletes only the points its own re-read sources produced (tracked by
+`reading_source`), plus any point whose source entry no longer exists; a full
+read deletes the reported measures' points as before. See
+`docs/specs/incremental-athlete-reading.md`.
 `recordCoachThreshold` likewise deletes the superseded coach estimates and
 inserts the new one in the same transaction. A batch of plan estimates is
 applied in one transaction: the earliest estimate of the batch removes the

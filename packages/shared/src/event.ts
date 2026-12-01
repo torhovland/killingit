@@ -38,6 +38,16 @@ export const athleteEventSchema = z.object({
 
 export type AthleteEvent = z.infer<typeof athleteEventSchema>;
 
+/**
+ * One dated goal or event the reading returned, together with the source entry
+ * it came from. The stored event itself has no source; provenance is kept on the
+ * stored row so a delta read can replace only what its own text produced.
+ */
+const athleteReadingEventSchema = athleteEventSchema.extend({
+  /** The source entry id, such as `weekly_note:2026-10-27`. */
+  source: z.string().trim().min(1).max(120).nullable().optional(),
+});
+
 /** The coach's reading of every dated goal or event the athlete states. */
 const athleteEventsResultSchema = z
   .object({
@@ -51,9 +61,12 @@ export type AthleteEventsResult = z.infer<typeof athleteEventsResultSchema>;
  * One reading of the athlete's own words: the measurements and the dated goals
  * or events they state, returned together so the text is sent only once.
  */
-export const athleteReadingResultSchema = athleteEventsResultSchema.extend({
-  statements: z.array(athleteMetricStatementSchema).default([]),
-});
+export const athleteReadingResultSchema = athleteEventsResultSchema
+  .omit({ events: true })
+  .extend({
+    statements: z.array(athleteMetricStatementSchema).default([]),
+    events: z.array(athleteReadingEventSchema).default([]),
+  });
 
 export type AthleteReadingResult = z.infer<typeof athleteReadingResultSchema>;
 

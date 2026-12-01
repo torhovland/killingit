@@ -51,7 +51,9 @@ index are reused. No schema or migration changes are needed.
 - Body fat is stored as `metric = "body_fat"` as a percentage.
 - Hand-entered values use `source = "user"`, so they win over a Garmin value or
   coach estimate for the same measure and day. A measure the request omits keeps
-  its stored value.
+  its stored value. An athlete reading replaces a hand-entered value only on a
+  measure and day it reports, and never deletes one it says nothing about; see
+  `docs/specs/incremental-athlete-reading.md`.
 
 ## API
 

@@ -20,8 +20,9 @@ and Day plan tabs, and give the coach the same list when it plans.
    answers, activity comments, manual activities, weekly notes, period review
    comments, and answered coach questions, together with the stated
    measurements from the same text.
-2. A stored `athlete_events` list per account, replaced by each successful
-   reading, newest first, so an event edited out of a comment disappears.
+2. A stored `athlete_events` list per account, merged by each successful
+   reading (replaced wholly on a full read), newest first, so an event edited
+   out of a comment disappears.
 3. The stored events are added to the plan prompts, so the coach plans around a
    race, a taper, or a trip. A past race or goal is still shown, marked `past`,
    because it explains the season's history and the load that follows it; a
@@ -46,12 +47,15 @@ and Day plan tabs, and give the coach the same list when it plans.
 
 ### Reading
 
-- `syncAthleteEvents` runs before a plan generation, beside the existing
-  `syncAthleteMetrics` reading, and is fail-open: a model or database failure
-  keeps the stored events and never blocks the plan.
+- The combined `athlete_reading` call runs before a plan generation and is
+  fail-open: a model or database failure keeps the stored events and never
+  blocks the plan. It reads only the text newer than the reading watermark, or
+  the whole history on a full read; see
+  `docs/specs/incremental-athlete-reading.md`.
 - The source is the same athlete-authored text the metrics reading uses, plus
   every stored weekly note, not only the current week's note. Each entry carries
-  the date it was written and a label naming where it came from.
+  the date it was written, a label naming where it came from, and a stable
+  source id the coach copies onto each returned value.
 - The reading returns `{ events, coachQuestion, modelsRemarks }`. A clarification
   question is stored like any other coach question.
 - Each event has `startDate`, a nullable `endDate` (a one-day event has none), a
@@ -60,9 +64,11 @@ and Day plan tabs, and give the coach the same list when it plans.
   reported. A vague period such as "sometime in spring" is not a date. The
   reading never invents an event and never turns a coach-planned session or a
   recorded activity into one.
-- A successful reading replaces every stored event for the account. The model
-  receives all of the athlete's text, so an event removed from a comment is not
-  returned and disappears. Future dates are kept; past dates are skipped.
+- A successful reading replaces the events produced by the entries it re-read,
+  tracked by their `reading_source`, and sweeps an event whose source entry no
+  longer exists. A full read replaces every stored event. So an event edited out
+  of a comment is not returned and disappears, while an earlier comment's event
+  survives a delta read. Future dates are kept; past dates are skipped.
 
 ### Calendar
 
@@ -116,8 +122,8 @@ API:
   combined reading and its prompt.
 - `apps/api/src/coaching/athleteReading.ts`: the source builder, the shared
   metric/event sync, and the fail-open paths.
-- `apps/api/src/events/store.ts`: `loadAthleteEvents` and
-  `replaceAthleteEvents`.
+- `apps/api/src/events/store.ts`: `loadAthleteEvents`,
+  `recordAthleteEventReading` and `replaceAthleteEvents`.
 - `apps/api/src/plans/trigger.ts`: runs the reading and passes the stored events
   into the plan context.
 - `apps/api/src/llm/profileContext.ts`: renders the events, and

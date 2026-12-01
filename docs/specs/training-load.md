@@ -43,22 +43,24 @@ numbers must agree across the Day, Week, and Block tabs.
 ### FTP
 
 - The coach reads the athlete's free-text input; nothing is pattern-matched.
-  A dedicated prompt (`kind: athlete_reading`) sends the profile and every dated
-  piece of athlete text — activity comments, manual activities, weekly notes,
-  and week/block review comments — and asks for the FTP, body weight, and
-  body-fat percentage the athlete states about themselves, one statement per
-  date, together with their dated goals and events. The model understands "FTP around 220 W", "280 W when fit but I am now
-  close to 220 W", "74 kg", "down to 12 %", and refuses to turn a goal into a
-  measurement.
+  A dedicated prompt (`kind: athlete_reading`) sends the profile and the athlete
+  text newer than the reading watermark — activity comments, manual activities,
+  weekly notes, and week/block review comments — and asks for the FTP, body
+  weight, and body-fat percentage the athlete states about themselves, one
+  statement per date, together with their dated goals and events. A first read,
+  a plan rebuild and a weekly reconciliation send the whole history. The model
+  understands "FTP around 220 W", "280 W when fit but I am now close to 220 W",
+  "74 kg", "down to 12 %", and refuses to turn a goal into a measurement.
 - A number in the profile with no date of its own is dated by the profile's last
   save; every other statement is dated by the day the athlete wrote it. A value
   dated after today is ignored. The newest value for a date wins.
-- The coach's reading runs before a plan generation with new athlete text,
-  which the app only starts when a plan level is missing or an input changed.
-  The reply that read the text can skip it when it says the text states no
-  measurement or dated event; a changed profile answer or an edit always runs
-  it. A failed read is logged and the stored series is used unchanged. See
-  `docs/specs/coach-input-signals.md`.
+- The coach's reading runs before a plan generation with text newer than the
+  reading watermark. The reply that read the text can skip it when it says the
+  text states no measurement or dated event; a changed profile answer or an edit
+  always runs it. A failed read is logged and the stored series is used
+  unchanged, with the watermark left behind so the text is retried. See
+  `docs/specs/coach-input-signals.md` and
+  `docs/specs/incremental-athlete-reading.md`.
 - The known FTP values are stored as a daily time series in `athlete_thresholds`
   with a source of `user`, `garmin`, or `coach`. The coach's reading of the
   athlete's own words is stored as `user` points; Garmin's historic cycling FTP

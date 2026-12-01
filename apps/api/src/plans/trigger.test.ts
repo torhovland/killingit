@@ -1,5 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import { addDays, type PlanGenerationStatus } from "@killingit/shared";
+import { EMPTY_ATHLETE_READING_STATE } from "../coaching/athleteReadingState.js";
 import type { ActivityFeed } from "../coaching/feed/presenter.js";
 import type { LlmClient } from "../llm/client.js";
 import type { QuestionAnswerStore } from "../questions/answers.js";
@@ -219,6 +220,10 @@ function dependencies(
     loadCoachingInputs: () => Promise.resolve(emptyInputs),
     loadLlm: () => Promise.resolve(llm),
     syncAthleteReading: () => Promise.resolve(null),
+    athleteReadingState: {
+      load: () => Promise.resolve(EMPTY_ATHLETE_READING_STATE),
+      record: () => Promise.resolve(),
+    },
     loadAnsweredCoachQuestions: () => Promise.resolve([]),
     markPlanPromptsFailed: () => Promise.resolve(),
     // Tests share the local debounce window; keep every run immediate.
