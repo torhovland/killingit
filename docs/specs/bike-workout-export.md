@@ -111,6 +111,15 @@ with `bikeWorkout` also shows "Estimated FTP: N W" and tells the athlete to set
 that value in the trainer app; this line is shown whether the session is indoor
 or outdoor.
 
+The browser save goes through a blob, so the browser never sees the API's
+`Content-Disposition` filename. `saveBlob` re-types the blob as
+`application/octet-stream` before downloading it, because Android appends the
+MIME type's canonical extension when the suggested name's own extension is not
+registered. Without that, the `application/xml` response would be saved as
+`<date>-<slug>.zwo.xml` on Android; desktop browsers keep the suggested name
+either way. The API keeps `application/xml`, which describes the file for a
+direct request.
+
 ## Acceptance criteria
 
 1. A plan generated after this change can contain an indoor bike session with
