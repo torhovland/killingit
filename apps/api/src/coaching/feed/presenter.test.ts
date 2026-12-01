@@ -43,7 +43,6 @@ function stored(id: number, startDate: string): AnalyzedActivity {
 describe("withActivityFeedback", () => {
   const feedback: ActivityFeedback = {
     comment: "Felt strong",
-    commentUpdatedAt: new Date("2026-10-03T08:00:00Z"),
     reply: {
       kind: "activity_comment",
       target: "1",

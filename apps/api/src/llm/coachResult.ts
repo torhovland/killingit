@@ -67,6 +67,10 @@ export type CoachAnalysisResult = Omit<
 export const coachReplyResultSchema = z.object({
   reply: z.string().trim().min(1),
   ...planChangeFields,
+  /** The input states a measurement or a dated event worth reading. */
+  athleteReadingNeeded: z.boolean().catch(true).default(true),
+  /** The comment changes how the recorded workout should be read. */
+  analysisRegenerationNeeded: z.boolean().catch(false).default(false),
 });
 
 type ParsedCoachReplyResult = z.infer<typeof coachReplyResultSchema>;

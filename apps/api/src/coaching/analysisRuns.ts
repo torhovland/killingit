@@ -45,29 +45,30 @@ const completedAnalyses = new BoundedMap<number, CompletedAnalysis>(
 
 /**
  * Runs an account's activity analyses one pass at a time. An ordinary request
- * joins the pass in flight when it is for the same day. An explicit refresh, or
- * a request for another day, waits for that pass to settle and then starts its
- * own, so two passes never write the same analyses at once.
+ * joins the pass in flight when it is for the same day. An explicit refresh, a
+ * request that must re-read specific activities, or a request for another day,
+ * waits for that pass to settle and then starts its own, so two passes never
+ * write the same analyses at once.
  */
 export function shareActivityAnalysis(
   userId: number,
   today: string,
-  refresh: boolean,
+  waitForActive: boolean,
   run: () => Promise<ActivityFeed>,
 ): Promise<ActivityFeed> {
   const active = activeAnalyses.get(userId);
   if (active === undefined) {
     return startAnalysis(userId, today, run);
   }
-  if (!refresh && active.today === today) {
+  if (!waitForActive && active.today === today) {
     return active.promise;
   }
   // Retry after the running pass settles. Another waiting caller may have
   // started the pass this one would run, so the retry checks the registry
   // again instead of starting beside it.
   return active.promise.then(
-    () => shareActivityAnalysis(userId, today, refresh, run),
-    () => shareActivityAnalysis(userId, today, refresh, run),
+    () => shareActivityAnalysis(userId, today, waitForActive, run),
+    () => shareActivityAnalysis(userId, today, waitForActive, run),
   );
 }
 

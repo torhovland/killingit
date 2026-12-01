@@ -48,6 +48,7 @@ import {
 } from "../../plans/periodReviews.js";
 import {
   answerCoachQuestion,
+  clearPendingActivityQuestion,
   loadAnsweredCoachQuestions,
   loadCoachQuestion,
   loadPendingCoachQuestion,
@@ -86,6 +87,7 @@ export interface ResolvedCoachingDependencies {
   estimateTss: typeof estimateManualActivityTss;
   createComment: typeof createActivityComment;
   updateComment: typeof updateActivityComment;
+  clearActivityQuestion: typeof clearPendingActivityQuestion;
   saveReview: typeof saveActivityReview;
   loadReviews: typeof loadPeriodReviews;
   loadReview: typeof loadPeriodReview;
@@ -140,6 +142,8 @@ function activityDependencies(deps: ResolvedAppDependencies) {
     estimateTss: deps.estimateManualTss ?? estimateManualActivityTss,
     createComment: deps.createActivityComment ?? createActivityComment,
     updateComment: deps.updateActivityComment ?? updateActivityComment,
+    clearActivityQuestion:
+      deps.clearPendingActivityQuestion ?? clearPendingActivityQuestion,
     saveReview: deps.saveActivityReview ?? saveActivityReview,
     loadReviews: deps.loadPeriodReviews ?? loadPeriodReviews,
     loadReview: deps.loadPeriodReview ?? loadPeriodReview,
@@ -220,10 +224,16 @@ export function resolveCoachingDependencies(
   };
 }
 
+/** A reply in the wire shape plus the signals the run that follows needs. */
+export interface CoachReplyResult {
+  reply: CoachAnalysis | null;
+  athleteReadingNeeded: boolean | undefined;
+}
+
 /**
  * Asks the coach for a reply to one athlete input and returns it in the shape
  * the web app renders. A provider failure is the reply generator's concern; a
- * null result means no reply was stored.
+ * null reply means none was stored.
  */
 export async function replyTo(
   deps: ResolvedCoachingDependencies,
@@ -231,10 +241,13 @@ export async function replyTo(
   today: string,
   timezone: string | undefined,
   request: CoachingReplyRequest,
-): Promise<CoachAnalysis | null> {
+): Promise<CoachReplyResult> {
   const stored = await deps.reply(
     { plans: deps.plans, answers: deps.answers, loadLlm: deps.llmLoader },
     { userId, today, timezone, request },
   );
-  return stored === null ? null : toCoachAnalysis(stored);
+  return {
+    reply: stored === null ? null : toCoachAnalysis(stored),
+    athleteReadingNeeded: stored?.athleteReadingNeeded,
+  };
 }

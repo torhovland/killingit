@@ -18,13 +18,23 @@ export function createCommentHandlers(deps: ResolvedCoachingDependencies) {
   async function refreshAfterSave(
     c: Context,
     user: StoredUser,
+    activityId: string,
     input: ActivityCommentRequest,
-    message: string,
+    result: { message: string; editing: boolean },
   ) {
     const { today, activityDate } = input;
+    const { message, editing } = result;
     // The request's zone (the device zone when the athlete has not stored one)
     // wins; the stored setting is the fallback for another client.
     const timeZone = input.timezone ?? user.timezone ?? undefined;
+
+    // The comment is newer information than any question the old analysis
+    // asked, even when the reply says the workout review still stands.
+    try {
+      await deps.clearActivityQuestion(user.id, activityId);
+    } catch (err) {
+      console.error("[coaching] could not clear stale coach questions:", err);
+    }
 
     // The run answers every unanswered comment and then refreshes the plan.
     // Replies are stored before the plan phase, so the dashboard's reply poll
@@ -35,6 +45,11 @@ export function createCommentHandlers(deps: ResolvedCoachingDependencies) {
       timezone: timeZone,
       keepToday: activityDate === today,
       reply: true,
+      // An edit can remove a measurement or event, which the reply only sees
+      // as text that is no longer there. Re-read the workout with the edited
+      // comment so a material reading is not left in place.
+      athleteReadingNeeded: editing ? true : undefined,
+      reanalyzeActivityIds: editing ? [activityId] : undefined,
     });
 
     return c.json(
@@ -70,7 +85,10 @@ export function createCommentHandlers(deps: ResolvedCoachingDependencies) {
           "This activity already has a comment; edit it instead",
         );
       }
-      return refreshAfterSave(c, user, input, "Comment saved");
+      return refreshAfterSave(c, user, activityId, input, {
+        message: "Comment saved",
+        editing: false,
+      });
     },
 
     /** Replaces an existing comment; an activity without one is not found. */
@@ -87,7 +105,10 @@ export function createCommentHandlers(deps: ResolvedCoachingDependencies) {
       if (!saved) {
         return notFound(c, "This activity has no comment to edit");
       }
-      return refreshAfterSave(c, user, input, "Comment updated");
+      return refreshAfterSave(c, user, activityId, input, {
+        message: "Comment updated",
+        editing: true,
+      });
     },
 
     reviewed,

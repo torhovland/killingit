@@ -27,16 +27,20 @@ const replyBatchSchema = z.object({
       planChangeScope: planChangeScopeSchema.catch("season").optional(),
       /** Still accepted so an older answer or a model ignoring the contract parses. */
       planChangeNeeded: z.boolean().catch(true),
+      athleteReadingNeeded: z.boolean().catch(true).default(true),
+      analysisRegenerationNeeded: z.boolean().catch(false).default(false),
     }),
   ),
 });
 
-/** One batched reply after the scope and boolean have been made consistent. */
+/** One batched reply after the scope and signals have been made consistent. */
 interface BatchedReply {
   id: string;
   text: string;
   planChangeNeeded: boolean;
   planChangeScope: PlanChangeScope;
+  athleteReadingNeeded: boolean;
+  analysisRegenerationNeeded: boolean;
 }
 
 /** Derives each entry's decision, keeping the reply text unchanged. */
@@ -47,6 +51,8 @@ function toBatchedReplies(
     id: entry.id,
     text: entry.reply.trim(),
     ...resolvePlanChange(entry),
+    athleteReadingNeeded: entry.athleteReadingNeeded,
+    analysisRegenerationNeeded: entry.analysisRegenerationNeeded,
   }));
 }
 
@@ -75,6 +81,8 @@ export async function generateCoachReplies(
       text: entry.text,
       planChangeNeeded: entry.planChangeNeeded,
       planChangeScope: entry.planChangeScope,
+      athleteReadingNeeded: entry.athleteReadingNeeded,
+      analysisRegenerationNeeded: entry.analysisRegenerationNeeded,
     });
   }
   return replies;

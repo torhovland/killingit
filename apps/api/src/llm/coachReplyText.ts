@@ -10,10 +10,18 @@ export interface CoachReplyText {
   text: string;
   planChangeScope: PlanChangeScope | undefined;
   planChangeNeeded: boolean | undefined;
+  athleteReadingNeeded: boolean | undefined;
+  analysisRegenerationNeeded: boolean | undefined;
 }
 
 /** Keys that identify a JSON object as a coach reply envelope. */
-const ENVELOPE_KEYS = ["reply", "planChangeScope", "planChangeNeeded"] as const;
+const ENVELOPE_KEYS = [
+  "reply",
+  "planChangeScope",
+  "planChangeNeeded",
+  "athleteReadingNeeded",
+  "analysisRegenerationNeeded",
+] as const;
 
 /**
  * Reads the reply out of a completion. A model sometimes writes the reply as
@@ -25,7 +33,13 @@ export function readCoachReplyText(raw: string): CoachReplyText {
   const text = raw.trim();
   const suffix = trailingEnvelope(text);
   if (suffix === null) {
-    return { text, planChangeScope: undefined, planChangeNeeded: undefined };
+    return {
+      text,
+      planChangeScope: undefined,
+      planChangeNeeded: undefined,
+      athleteReadingNeeded: undefined,
+      analysisRegenerationNeeded: undefined,
+    };
   }
 
   const parsed = coachReplyResultSchema.safeParse(suffix.value);
@@ -34,6 +48,8 @@ export function readCoachReplyText(raw: string): CoachReplyText {
       text: parsed.data.reply,
       planChangeScope: parsed.data.planChangeScope,
       planChangeNeeded: parsed.data.planChangeNeeded,
+      athleteReadingNeeded: parsed.data.athleteReadingNeeded,
+      analysisRegenerationNeeded: parsed.data.analysisRegenerationNeeded,
     };
   }
 
@@ -41,11 +57,17 @@ export function readCoachReplyText(raw: string): CoachReplyText {
   return {
     text: withoutTrailingFence(suffix.before),
     planChangeScope: scope.success ? scope.data : undefined,
-    planChangeNeeded:
-      typeof suffix.value.planChangeNeeded === "boolean"
-        ? suffix.value.planChangeNeeded
-        : undefined,
+    planChangeNeeded: booleanOrUndefined(suffix.value.planChangeNeeded),
+    athleteReadingNeeded: booleanOrUndefined(suffix.value.athleteReadingNeeded),
+    analysisRegenerationNeeded: booleanOrUndefined(
+      suffix.value.analysisRegenerationNeeded,
+    ),
   };
+}
+
+/** A boolean the envelope carried, or undefined when it carried something else. */
+function booleanOrUndefined(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
 }
 
 interface JsonEnvelope {

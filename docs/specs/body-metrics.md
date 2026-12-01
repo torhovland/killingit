@@ -119,9 +119,11 @@ The coach reads them from the athlete's own words:
   piece of athlete text — comments, manual activities, weekly notes, and review
   comments — and returns one dated statement per page of text with
   `ftpWatts`, `weightKg`, and `bodyFatPercent` (null when not stated), together
-  with the athlete's dated goals and events. It runs before every plan
-  generation, which the app only starts when a level is missing or an input
-  changed.
+  with the athlete's dated goals and events. It runs before a plan generation
+  that has new athlete text, which the app only starts when a level is missing
+  or an input changed. The reply that read the new text can skip it when it says
+  the text states no measurement or dated event; a changed profile answer or an
+  edit always runs it. See `docs/specs/coach-input-signals.md`.
 - The coach reports only numbers the athlete states about themselves; a goal
   ("down to 15 %") is not a measurement. Weight is kilograms (pounds are
   converted) and body fat is a percentage of body weight (a fraction such as

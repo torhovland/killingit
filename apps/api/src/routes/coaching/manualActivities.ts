@@ -67,27 +67,37 @@ export function createManualActivityHandlers(
     user: StoredUser,
     input: ManualActivityRequest,
     activityId: number,
-    message: string,
+    result: { message: string; editing: boolean },
   ) {
     const { today, startDate, details } = input;
+    const { message, editing } = result;
     // The request's zone (the device zone when the athlete has not stored one)
     // wins; the stored setting is the fallback for another client.
     const timeZone = input.timezone ?? user.timezone ?? undefined;
 
-    const coachReply = await replyTo(deps, user.id, today, timeZone, {
-      kind: "manual_activity",
-      manualActivityId: activityId,
-      startDate,
-      details,
-    });
+    const { reply: coachReply, athleteReadingNeeded } = await replyTo(
+      deps,
+      user.id,
+      today,
+      timeZone,
+      {
+        kind: "manual_activity",
+        manualActivityId: activityId,
+        startDate,
+        details,
+      },
+    );
 
     // The run reads the entry and settles today's plan; the reply's flag
-    // decides whether it also pays for a plan completion.
+    // decides whether it also pays for a plan completion, and whether its text
+    // needs the separate athlete reading.
     await deps.trigger(deps.triggerDeps, {
       userId: user.id,
       today,
       timezone: timeZone,
       keepToday: startDate === today,
+      // An edit can remove a measurement or event the old text stated.
+      athleteReadingNeeded: editing ? true : athleteReadingNeeded,
     });
 
     return c.json(
@@ -164,13 +174,10 @@ export function createManualActivityHandlers(
         details,
         estimatedTss,
       });
-      return replyAfterSave(
-        c,
-        user,
-        input,
-        activityId,
-        "Manual activity saved",
-      );
+      return replyAfterSave(c, user, input, activityId, {
+        message: "Manual activity saved",
+        editing: false,
+      });
     },
     /**
      * Updates an existing entry and asks the coach about it. The update doubles
@@ -194,7 +201,10 @@ export function createManualActivityHandlers(
       if (estimatedTss !== null) {
         await deps.updateManualTss(user.id, id, estimatedTss);
       }
-      return replyAfterSave(c, user, input, id, "Manual activity updated");
+      return replyAfterSave(c, user, input, id, {
+        message: "Manual activity updated",
+        editing: true,
+      });
     },
     remove,
   };

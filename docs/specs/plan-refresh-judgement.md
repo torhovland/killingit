@@ -22,9 +22,10 @@
 
 Stop paying for a plan refresh when the coach has just read the athlete's input
 and concluded the plan still fits, **and stop discarding a change the coach
-judged to reach the season or block**. The analysis that already reads the
-workout, comment, weekly note, manual activity or review comment decides how
-far the change reaches; nothing extra is asked of the model.
+judged to reach the season or block**. The reply that already reads the comment,
+weekly note, manual activity or review comment, and the analysis that reads a
+new workout, decide how far the change reaches; nothing extra is asked of the
+model.
 
 The old boolean answered "does anything need to change?". It could not say
 _where_. A comment such as "I have an important race in six weeks" set the

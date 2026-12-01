@@ -19,6 +19,8 @@ interface AnalyzeActivitiesOptions {
    * A missing zone reads as UTC; see `docs/specs/activity-local-date.md`.
    */
   timezone?: string | undefined;
+  /** Activities a reply judged materially changed by their comment. */
+  reanalyzeActivityIds?: readonly string[] | undefined;
   provider?: LlmProvider;
 }
 
@@ -58,7 +60,11 @@ export function loadAnalyzedActivities(
   // day the caller asked for, not by the moment a queued pass finally starts.
   const today =
     options.today ?? zonedDateTime(new Date(), options.timezone).date;
-  return shareActivityAnalysis(options.userId, today, options.refresh, () =>
+  // A pass that must re-read specific activities cannot join an incompatible
+  // pass that is already running for the day, or the reply's re-read is lost.
+  const waitForActive =
+    options.refresh || (options.reanalyzeActivityIds?.length ?? 0) > 0;
+  return shareActivityAnalysis(options.userId, today, waitForActive, () =>
     loadAnalyzedActivitiesOnce(options, today, phases),
   );
 }
@@ -101,6 +107,7 @@ async function loadAnalyzedActivitiesOnce(
     model: llm.dailyModel,
     latest: synced.latest,
     refresh: options.refresh,
+    reanalyzeActivityIds: new Set(options.reanalyzeActivityIds ?? []),
     inputs,
     today,
     timezone: options.timezone,

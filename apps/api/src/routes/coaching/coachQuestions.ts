@@ -70,6 +70,7 @@ export function createCoachQuestionHandlers(
         today: input.today,
         timezone: timeZone,
         reply: true,
+        athleteReadingNeeded: reply?.athleteReadingNeeded,
       });
 
       return c.json(

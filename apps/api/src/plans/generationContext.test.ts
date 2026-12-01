@@ -372,6 +372,75 @@ describe("syncAthleteReadingIfChanged", () => {
     expect(fences).toBe(0);
   });
 
+  it("skips the reading when the reply says the text needs none", async () => {
+    const generations = new MemoryGenerationStore();
+    await generations.begin(run.userId, run.runId);
+    let reads = 0;
+
+    await syncAthleteReadingIfChanged(
+      {
+        generations,
+        syncAthleteReading: () => {
+          reads += 1;
+          return Promise.resolve(null);
+        },
+      },
+      loadedContext({
+        plan: makeStoredPlan(
+          makePlan(),
+          new Date("2026-11-02T09:00:00Z"),
+          new Date("2026-11-01T09:00:00Z"),
+        ),
+        answers: [answer],
+        coachingInputs: {
+          ...emptyInputs,
+          weeklyNotes: [
+            {
+              weekStartDate: "2026-11-09",
+              note: "Felt fine.",
+              updatedAt: new Date("2026-11-10T09:00:00Z"),
+            },
+          ],
+          updatedAt: new Date("2026-11-10T09:00:00Z"),
+        },
+      }),
+      { ...run, athleteReadingNeeded: false },
+    );
+
+    expect(reads).toBe(0);
+  });
+
+  it("still reads a changed profile answer when the reply says none", async () => {
+    const generations = new MemoryGenerationStore();
+    await generations.begin(run.userId, run.runId);
+    let reads = 0;
+
+    await syncAthleteReadingIfChanged(
+      {
+        generations,
+        syncAthleteReading: () => {
+          reads += 1;
+          return Promise.resolve(null);
+        },
+      },
+      loadedContext({
+        plan: makeStoredPlan(
+          makePlan(),
+          new Date("2026-10-01T09:00:00Z"),
+          new Date("2026-11-01T09:00:00Z"),
+        ),
+        answers: [answer],
+        coachingInputs: {
+          ...emptyInputs,
+          updatedAt: new Date("2026-11-10T09:00:00Z"),
+        },
+      }),
+      { ...run, athleteReadingNeeded: false },
+    );
+
+    expect(reads).toBe(1);
+  });
+
   it("stops when the run was aborted while the reading ran", async () => {
     const controller = new AbortController();
     const generations = new MemoryGenerationStore();

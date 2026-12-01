@@ -168,6 +168,27 @@ describe("loadAnalyzedActivities", () => {
     expect(result).toEqual({ model: "daily-model", activities: [analyzed] });
   });
 
+  it("passes the activities a reply asked to re-read", async () => {
+    const spies = phaseSpies();
+
+    await loadAnalyzedActivities(
+      {
+        userId: 9006,
+        limit: 20,
+        refresh: false,
+        today: "2026-11-12",
+        reanalyzeActivityIds: ["1"],
+      },
+      phases(spies),
+    );
+
+    expect(spies.analyzeMissing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reanalyzeActivityIds: new Set(["1"]),
+      }),
+    );
+  });
+
   it("uses the caller's provider when one is injected", async () => {
     const spies = phaseSpies();
 
