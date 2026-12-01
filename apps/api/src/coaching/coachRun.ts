@@ -65,13 +65,16 @@ async function runCoachTurn(
 ): Promise<void> {
   const { userId, today, timezone, runId, signal } = options;
   try {
+    let replyReading: boolean | undefined;
+    let reanalyzeActivityIds: readonly string[] =
+      options.reanalyzeActivityIds ?? [];
     if (options.reply === true) {
       await deps.generations.update(
         userId,
         PLAN_GENERATION_STEPS.replies,
         runId,
       );
-      await replyToUnansweredActivityComments(
+      const batch = await replyToUnansweredActivityComments(
         {
           plans: deps.plans,
           answers: deps.answers,
@@ -88,6 +91,11 @@ async function runCoachTurn(
           signal,
         },
       );
+      replyReading = batch.athleteReadingNeeded;
+      reanalyzeActivityIds = [
+        ...reanalyzeActivityIds,
+        ...batch.reanalyzeActivityIds,
+      ];
     }
 
     if (signal.aborted || !(await deps.generations.isCurrent(userId, runId))) {
@@ -95,8 +103,17 @@ async function runCoachTurn(
     }
     // The plan phase still runs, so the athlete reading and today's completion
     // stay current; the replies' stored flags decide whether it pays for a plan
-    // completion.
-    await runPlanForUser(deps, { ...options, runId, signal });
+    // completion and whether the reading has anything new to extract.
+    await runPlanForUser(deps, {
+      ...options,
+      runId,
+      signal,
+      athleteReadingNeeded: combineReadingSignals(
+        options.athleteReadingNeeded,
+        replyReading,
+      ),
+      reanalyzeActivityIds,
+    });
   } catch (err) {
     if (isGenerationSuperseded(err) || signal.aborted) {
       return;
@@ -106,4 +123,22 @@ async function runCoachTurn(
     await deps.generations.fail(userId, planFailureMessage(err), runId);
     throw err;
   }
+}
+
+/**
+ * Combines the caller's reading signal with the reply phase's. A true from
+ * either wins; a false is only kept when neither side left it unknown, so a
+ * comment with no reply still fails open to running the reading.
+ */
+function combineReadingSignals(
+  caller: boolean | undefined,
+  reply: boolean | undefined,
+): boolean | undefined {
+  if (caller === true || reply === true) {
+    return true;
+  }
+  if (caller === false || reply === false) {
+    return false;
+  }
+  return undefined;
 }

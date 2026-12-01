@@ -35,7 +35,9 @@ key.
 - **Cache analyses in Postgres** (`activity_analyses`), keyed by account,
   source activity id and kind, so revisiting the page does not re-bill tokens.
   An analysis is reused across model and prompt-version changes; only a newer
-  athlete comment or `?refresh=true` regenerates it.
+  athlete comment or `?refresh=true` regenerates it. Superseded in part by ADR
+  0067: a comment no longer regenerates the analysis; the reply asks for a
+  re-read only when the comment changes how the workout reads.
 - **Fail per activity, not per batch**: one provider error yields an
   `analysisError` on that card while the rest still render. An invalid/revoked
   key (401) fails the whole request so the operator sees the real problem.

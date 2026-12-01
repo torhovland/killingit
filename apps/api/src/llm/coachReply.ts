@@ -16,11 +16,15 @@ export interface CoachReplyCredentials {
   signal?: AbortSignal;
 }
 
-/** A short coach reply and how far it says the input changes the plan. */
+/** A short coach reply and the signals the same completion returned. */
 export interface CoachReplyOutcome {
   text: string;
   planChangeNeeded: boolean;
   planChangeScope: PlanChangeScope;
+  /** True when the input may contain a measurement or a dated event. */
+  athleteReadingNeeded: boolean;
+  /** True when a comment changes how its recorded workout should be read. */
+  analysisRegenerationNeeded: boolean;
 }
 
 /**
@@ -55,12 +59,19 @@ export async function generateCoachReply(
       text: reply.text,
       planChangeNeeded: false,
       planChangeScope: "none",
+      // A one-off question never starts a run or stores the answer.
+      athleteReadingNeeded: false,
+      analysisRegenerationNeeded: false,
     };
   }
   // A response without a usable envelope still shows its text and fails open
-  // to the widest change, exactly as the old parse-failure fallback did.
+  // to the widest change, exactly as the old parse-failure fallback did. A
+  // missing reading signal also fails open; a missing analysis signal does not
+  // re-bill the workout review.
   return {
     text: reply.text.trim(),
     ...resolvePlanChange(reply),
+    athleteReadingNeeded: reply.athleteReadingNeeded ?? true,
+    analysisRegenerationNeeded: reply.analysisRegenerationNeeded ?? false,
   };
 }

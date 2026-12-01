@@ -9,6 +9,7 @@ describe("coaching weekly notes", () => {
   it("saves a weekly note, replies, and triggers plan generation", async () => {
     const savedNote: { value: string | null } = { value: null };
     let triggered = false;
+    let readingNeeded: boolean | undefined;
 
     const app = makeApp({
       saveWeeklyNote: (_userId, _today, note) => {
@@ -23,9 +24,11 @@ describe("coaching weekly notes", () => {
           model: "test-model",
           generatedAt: new Date("2026-10-21T12:00:00Z"),
           planChangeNeeded: true,
+          athleteReadingNeeded: false,
         }),
-      triggerPlanGeneration: () => {
+      triggerPlanGeneration: (_deps, options) => {
         triggered = true;
+        readingNeeded = options.athleteReadingNeeded;
         return Promise.resolve(true);
       },
     });
@@ -44,6 +47,7 @@ describe("coaching weekly notes", () => {
     expect(res.status).toBe(200);
     expect(savedNote.value).toBe("I cannot train on Thursday this week.");
     expect(triggered).toBe(true);
+    expect(readingNeeded).toBe(false);
     const body = (await res.json()) as { reply: { text: string } | null };
     expect(body.reply?.text).toContain("Thursday");
   });

@@ -48,8 +48,32 @@ export interface CoachingQuestionRequest {
   question: string;
 }
 
+/** The internal signals generated beside a stored reply. */
+export interface ReplySignals {
+  /** The input may contain a measurement or a dated event. */
+  athleteReadingNeeded: boolean;
+  /** A comment changes how its recorded workout should be read. */
+  analysisRegenerationNeeded: boolean;
+}
+
+/**
+ * A stored reply plus the signals from the completion that wrote it. The
+ * signals are optional so an injected or older reply without them fails open.
+ */
+export interface GeneratedCoachReply
+  extends StoredCoachReply, Partial<ReplySignals> {}
+
+/** The replies from one batch and the signals they collected. */
+export interface UnansweredActivityReplies {
+  replies: GeneratedCoachReply[];
+  /** Undefined when there was no comment to judge. */
+  athleteReadingNeeded: boolean | undefined;
+  /** Activities whose workout review the reply asked to re-read. */
+  reanalyzeActivityIds: string[];
+}
+
 /** A one-off question's answer, with the model and time that produced it. */
-export interface CoachingQuestionAnswer {
+export interface CoachingQuestionAnswer extends ReplySignals {
   text: string;
   model: string;
   generatedAt: Date;
@@ -102,7 +126,7 @@ export async function replyToCoachingInput(
     timezone?: string | undefined;
     request: CoachingReplyRequest;
   },
-): Promise<StoredCoachReply | null> {
+): Promise<GeneratedCoachReply | null> {
   const { userId, today, timezone, request } = options;
   const reply = await generateReply(deps, {
     userId,
@@ -117,7 +141,7 @@ export async function replyToCoachingInput(
   }
 
   try {
-    return await (deps.saveReply ?? saveCoachReply)({
+    const stored = await (deps.saveReply ?? saveCoachReply)({
       userId,
       kind: request.kind,
       target: replyTarget(request),
@@ -126,6 +150,11 @@ export async function replyToCoachingInput(
       planChangeNeeded: reply.planChangeNeeded,
       planChangeScope: reply.planChangeScope,
     });
+    return {
+      ...stored,
+      athleteReadingNeeded: reply.athleteReadingNeeded,
+      analysisRegenerationNeeded: reply.analysisRegenerationNeeded,
+    };
   } catch (err) {
     console.error("[coach-reply] could not store the reply:", err);
     return null;
@@ -145,7 +174,7 @@ export async function replyToUnansweredActivityComments(
     timezone?: string | undefined;
     signal?: AbortSignal | undefined;
   },
-): Promise<StoredCoachReply[]> {
+): Promise<UnansweredActivityReplies> {
   const { userId, today, timezone, signal } = options;
   let plan: Awaited<ReturnType<PlanStore["load"]>>;
   let answers: Awaited<ReturnType<QuestionAnswerStore["listForUser"]>>;
@@ -161,11 +190,13 @@ export async function replyToUnansweredActivityComments(
   } catch (err) {
     if (err instanceof LlmModelChoiceError) throw err;
     console.error("[coach-reply] could not load unanswered comments:", err);
-    return [];
+    return emptyReplies();
   }
 
   if (plan === null || llm === null || comments.length === 0) {
-    return [];
+    // A failed reply must not suppress the reading: the saved comment is still
+    // new athlete text that may hold a measurement or event.
+    return emptyReplies(comments.length > 0 ? true : undefined);
   }
 
   let context: PlanContextInput;
@@ -178,7 +209,7 @@ export async function replyToUnansweredActivityComments(
     });
   } catch (err) {
     console.error("[coach-reply] could not load the reply context:", err);
-    return [];
+    return emptyReplies(true);
   }
 
   const activityDates = new Map(
@@ -216,36 +247,56 @@ export async function replyToUnansweredActivityComments(
       throw new GenerationSupersededError();
     }
     console.error("[coach-reply] could not generate replies:", err);
-    return [];
+    return emptyReplies(true);
   }
 
-  const stored: StoredCoachReply[] = [];
+  const stored: GeneratedCoachReply[] = [];
+  const reanalyzeActivityIds: string[] = [];
+  let athleteReadingNeeded = false;
   for (const item of items) {
     const reply = replies.get(item.id);
     const text = reply?.text.trim();
     if (reply === undefined || text === undefined || text === "") {
+      athleteReadingNeeded = true;
       continue;
     }
     if (deps.isCurrent !== undefined && !(await deps.isCurrent())) {
       throw new GenerationSupersededError();
     }
+    if (reply.athleteReadingNeeded) {
+      athleteReadingNeeded = true;
+    }
+    if (reply.analysisRegenerationNeeded) {
+      reanalyzeActivityIds.push(item.id);
+    }
     try {
-      stored.push(
-        await (deps.saveReply ?? saveCoachReply)({
-          userId,
-          kind: "activity_comment",
-          target: item.id,
-          reply: text,
-          model: llm.dailyModel,
-          planChangeNeeded: reply.planChangeNeeded,
-          planChangeScope: reply.planChangeScope,
-        }),
-      );
+      const saved = await (deps.saveReply ?? saveCoachReply)({
+        userId,
+        kind: "activity_comment",
+        target: item.id,
+        reply: text,
+        model: llm.dailyModel,
+        planChangeNeeded: reply.planChangeNeeded,
+        planChangeScope: reply.planChangeScope,
+      });
+      stored.push({
+        ...saved,
+        athleteReadingNeeded: reply.athleteReadingNeeded,
+        analysisRegenerationNeeded: reply.analysisRegenerationNeeded,
+      });
     } catch (err) {
       console.error("[coach-reply] could not store the reply:", err);
+      athleteReadingNeeded = true;
     }
   }
-  return stored;
+  return { replies: stored, athleteReadingNeeded, reanalyzeActivityIds };
+}
+
+/** An empty batch result, with the reading signal the caller must assume. */
+function emptyReplies(
+  athleteReadingNeeded: boolean | undefined = undefined,
+): UnansweredActivityReplies {
+  return { replies: [], athleteReadingNeeded, reanalyzeActivityIds: [] };
 }
 
 /**
@@ -277,6 +328,8 @@ export async function replyToCoachQuestion(
         generatedAt: new Date(),
         planChangeNeeded: reply.planChangeNeeded,
         planChangeScope: reply.planChangeScope,
+        athleteReadingNeeded: reply.athleteReadingNeeded,
+        analysisRegenerationNeeded: reply.analysisRegenerationNeeded,
       };
 }
 
@@ -304,6 +357,8 @@ export async function answerCoachingQuestion(
         generatedAt: new Date(),
         planChangeNeeded: false,
         planChangeScope: "none",
+        athleteReadingNeeded: false,
+        analysisRegenerationNeeded: false,
       };
 }
 
@@ -361,6 +416,8 @@ async function generateReply(
           text: reply,
           planChangeNeeded: outcome.planChangeNeeded,
           planChangeScope: outcome.planChangeScope,
+          athleteReadingNeeded: outcome.athleteReadingNeeded,
+          analysisRegenerationNeeded: outcome.analysisRegenerationNeeded,
           model: llm.dailyModel,
         };
   } catch (err) {

@@ -31,6 +31,7 @@ import {
   latestAnswerTimestamp,
   latestPlanChangingAnalysisTimestamp,
   planChangingAnalysisChanges,
+  planIsStale,
 } from "./status.js";
 import { PLAN_GENERATION_STEPS } from "./steps.js";
 import { loadValidatedPlan, type StoredPlan } from "./store.js";
@@ -118,6 +119,7 @@ export async function loadPlanGenerationContext(
             // cap allows; the plan prompt reviews the same recent window.
             limit: MAX_ANALYZED_ACTIVITIES,
             refresh: false,
+            reanalyzeActivityIds: options.reanalyzeActivityIds,
             // Key the pass by the plan's own day so it shares a dashboard
             // request for the same day and never adopts another day's feed.
             today,
@@ -181,8 +183,11 @@ type AthleteReadingDependencies = Pick<
 /**
  * Reads the athlete's own words when the last plan build did not. A new day, a
  * forecast change or a new synced activity does not change what the athlete
- * wrote, so the model task is skipped. The run is fenced afterwards because the
- * reading is slow enough for a newer run to supersede it.
+ * wrote, so the model task is skipped. A reply that judged the new comment,
+ * note, manual entry or review as carrying no measurement or dated event also
+ * skips it; profile answers always run because no reply reads them. The run is
+ * fenced afterwards because the reading is slow enough for a newer run to
+ * supersede it.
  */
 export async function syncAthleteReadingIfChanged(
   deps: AthleteReadingDependencies,
@@ -200,6 +205,15 @@ export async function syncAthleteReadingIfChanged(
     coachAnswers,
   });
   if (!shouldRead) {
+    return;
+  }
+  // A failed or absent reply leaves the signal undefined, so a missed
+  // measurement still fails open. Profile answers have no reply of their own.
+  const answersChanged = planIsStale(
+    plan?.answersUpdatedAt ?? null,
+    latestAnswerTimestamp(answers),
+  );
+  if (run.athleteReadingNeeded === false && !answersChanged) {
     return;
   }
   // One reading covers the measurements, goals and events the athlete states

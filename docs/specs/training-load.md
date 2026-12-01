@@ -53,9 +53,12 @@ numbers must agree across the Day, Week, and Block tabs.
 - A number in the profile with no date of its own is dated by the profile's last
   save; every other statement is dated by the day the athlete wrote it. A value
   dated after today is ignored. The newest value for a date wins.
-- The coach's reading runs before every plan generation, which the app only
-  starts when a plan level is missing or an input changed. A failed read is
-  logged and the stored series is used unchanged.
+- The coach's reading runs before a plan generation with new athlete text,
+  which the app only starts when a plan level is missing or an input changed.
+  The reply that read the text can skip it when it says the text states no
+  measurement or dated event; a changed profile answer or an edit always runs
+  it. A failed read is logged and the stored series is used unchanged. See
+  `docs/specs/coach-input-signals.md`.
 - The known FTP values are stored as a daily time series in `athlete_thresholds`
   with a source of `user`, `garmin`, or `coach`. The coach's reading of the
   athlete's own words is stored as `user` points; Garmin's historic cycling FTP

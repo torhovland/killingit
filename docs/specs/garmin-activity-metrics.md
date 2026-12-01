@@ -258,7 +258,8 @@ power-curve bests live in `metrics`.
   signal.
 - The activity-analysis prompt version is bumped when these fields are added so
   new analyses record the new prompt. Existing cached analyses are reused, and
-  only a newer athlete comment regenerates one.
+  only a reply that asks to re-read a materially changed workout regenerates
+  one; see `docs/specs/coach-input-signals.md`.
 
 ## UI impact
 

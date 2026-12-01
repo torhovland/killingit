@@ -202,6 +202,7 @@ export interface TestAppOptions {
     weekStartDate: string,
   ) => Promise<CoachingInputs>;
   createActivityComment?: AppDependencies["createActivityComment"];
+  clearPendingActivityQuestion?: AppDependencies["clearPendingActivityQuestion"];
   updateActivityComment?: AppDependencies["updateActivityComment"];
   saveActivityReview?: AppDependencies["saveActivityReview"];
   saveManualActivity?: AppDependencies["saveManualActivity"];
@@ -339,6 +340,8 @@ export function makeTestApp(options: TestAppOptions = {}) {
     loadWeeklyNoteReply:
       options.loadWeeklyNoteReply ?? (() => Promise.resolve(null)),
     createActivityComment: options.createActivityComment,
+    clearPendingActivityQuestion:
+      options.clearPendingActivityQuestion ?? (() => Promise.resolve()),
     updateActivityComment: options.updateActivityComment,
     saveActivityReview: options.saveActivityReview,
     saveManualActivity: options.saveManualActivity,

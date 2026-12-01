@@ -36,9 +36,10 @@ keeping today's completed summary in sync with the athlete's latest comment.
 3. **Refresh around the input, when it needs one.** Every coaching-input save asks
    the coach, in the reply it already writes, whether the input changes the plan.
    A reply that judges the input context only still runs the cheap preparation
-   and athlete reading but pays for no plan completion; a reply that asks for a
-   change keeps triggering the existing weekly + daily revision. The revision now
-   also refreshes tomorrow. A newly generated activity analysis carries the same
+   but pays for no plan completion; the separate athlete reading runs only when
+   the reply says the input states a measurement or dated event. A reply that
+   asks for a change keeps triggering the existing weekly + daily revision. The
+   revision now also refreshes tomorrow. A newly generated activity analysis carries the same
    judgement; only an analysis that asks for a change runs the plan completion,
    while the run still settles today's completion and training load. Completed
    week and block summaries, athlete comments, and coach replies are included in
@@ -61,7 +62,8 @@ keeping today's completed summary in sync with the athlete's latest comment.
 - Background workers for replies. Replies are generated synchronously; plan
   generation stays in the background.
 - Re-running a stored analysis because the model or prompt version changed, or
-  because a plan was rebuilt. Only a newer athlete comment makes it stale.
+  because a plan was rebuilt. Only a reply that asks to re-read a materially
+  changed workout makes it stale. See `docs/specs/coach-input-signals.md`.
 
 ## Data model
 
@@ -101,8 +103,9 @@ One latest reply per athlete input:
   instead of preserving a stale summary. It creates the activity's comment and
   returns `409` if one already exists.
 - `PUT /api/coaching/activities/:id/comments` accepts the same body. It edits the
-  existing comment, regenerates the single coach reply, and returns
-  `{ message, reply }`; it returns `404` when the activity has no comment.
+  existing comment, re-reads the workout with the edited text, starts the
+  reply-and-plan run, and returns `{ message, reply }`; it returns `404` when
+  the activity has no comment.
 - The comment and manual-activity handlers have one `create` and one `update`
   entry point, so a create never receives an id and an update always does. Both
   share one private tail that generates the reply, starts the run and builds
@@ -123,17 +126,16 @@ and the reply is null; the failure is logged.
 ## Prompts
 
 - **Activity analysis** (`activityPrompt`): the prompt contains the activity
-  summary, its time series, the athlete's comment when present, and the current
-  season, block and week. Within the current week it matches the workout to the
-  session planned for its date (or another session that week if the data fits)
-  and includes how well it fit. Outside the current week it says no planned
-  session is available and asks for a review on the workout's own merits,
-  optionally related to the current block's focus. The coach treats the comment
-  as authoritative when it explains what the session actually was, so it does
-  not ask the athlete to describe an activity again. A comment saved after the
-  cached analysis makes that analysis stale; it is regenerated with the comment,
-  and any pending question the old analysis asked about the activity is cleared.
-  Versioned with `ANALYSIS_PROMPT_VERSION`. `buildActivityAnalysisPrompt`
+  summary, its time series, and the current season, block and week. Within the
+  current week it matches the workout to the session planned for its date (or
+  another session that week if the data fits) and includes how well it fit.
+  Outside the current week it says no planned session is available and asks for
+  a review on the workout's own merits, optionally related to the current
+  block's focus. The prompt contains the athlete's comment only when the reply
+  judged that the comment materially changes how the workout should be read; an
+  edited comment always re-reads its workout. Saving a comment clears any
+  pending question the old analysis asked about the activity. Versioned with
+  `ANALYSIS_PROMPT_VERSION`. `buildActivityAnalysisPrompt`
   resolves the activity's place in the stored week once, as one `WeekFit` value
   (no week, inside the week with a session on its date, inside the week without
   one, or outside the week), and renders each prompt section — plan context,
@@ -157,9 +159,12 @@ and the reply is null; the failure is logged.
   analyses and comments, manual activities, the weekly note, completed reviews,
   FTP and body histories), the current plan, the forecast stored on today's and
   tomorrow's sessions, and the specific input. The reply is one JSON object:
-  `{ "reply": string, "planChangeScope": "none | day | week | block | season" }`.
-  The batched comment reply
-  carries the same fields per item. The shared
+  `{ "reply": string, "planChangeScope": "none | day | week | block | season",
+"athleteReadingNeeded": boolean, "analysisRegenerationNeeded": boolean }`.
+  The batched comment reply carries the same fields per item. The two signal
+  fields are internal: `athleteReadingNeeded` gates the separate athlete
+  reading, and `analysisRegenerationNeeded` asks for a materially changed
+  workout to be re-read. See `docs/specs/coach-input-signals.md`. The shared
   `TEXT_FORMATTING_RULES` fragment lets a longer reply use paragraphs and lists
   inside the string. A plain-text answer from a model that ignores the contract
   is kept as the reply and fails open with `planChangeScope: "season"`.
@@ -175,10 +180,10 @@ and the reply is null; the failure is logged.
 
 1. A coaching-input route saves the input and generates the reply, which carries
    `planChangeScope`.
-2. It then starts the normal plan trigger. The run reads the athlete's text and
-   settles today's completion, and pays for the plan-update completion only when
-   the reply asks for a change. `keepToday` is true when the input is about
-   today.
+2. It then starts the normal plan trigger. The run reads the athlete's text
+   when the reply says it contains a measurement or dated event, settles today's
+   completion, and pays for the plan-update completion only when the reply asks
+   for a change. `keepToday` is true when the input is about today.
 3. `runPlanGeneration` rebuilds as before. In a plan update, when `keepToday` is
    set and the stored plan is for today, the stored `today` day plan and today's
    week session are preserved **unless an activity was recorded today**. In that
@@ -195,7 +200,8 @@ and the reply is null; the failure is logged.
   saved comment and the coach reply. Saving a comment renders the returned reply
   immediately. An activity without a comment shows the comment form; once a
   comment exists the form is replaced by an `Edit comment` action that opens it
-  prefilled. Editing regenerates the coach reply and refreshes the plan.
+  prefilled. Editing re-reads the workout, refreshes the athlete reading and
+  refreshes the plan.
 - The main coaching page only lists activities without a response. Commenting on
   an activity leaves it in place for the rest of the visit, even when a plan
   refresh reloads the feed; the next page load drops it now that it has a
@@ -211,9 +217,9 @@ and the reply is null; the failure is logged.
 1. Each recent activity has at most one active review. The general analysis
    includes plan fit when the activity is in the current week, and reviews the
    workout on its own merits otherwise. A plan build, model change or
-   prompt-version change does not regenerate a stored review; only a newer
-   athlete comment does. A legacy program review is shown only when the general
-   analysis is missing.
+   prompt-version change does not regenerate a stored review; only a reply that
+   asks to re-read a materially changed workout does. A legacy program review is
+   shown only when the general analysis is missing.
 2. Commenting on or editing an activity returns and persists a brief coach
    reply. The reply's flag decides whether the run pays for a week/day/tomorrow
    revision. When the commented activity is today's, today's completed summary

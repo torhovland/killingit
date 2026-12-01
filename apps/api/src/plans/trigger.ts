@@ -97,6 +97,13 @@ export interface PlanRunOptions {
   includeTomorrow?: boolean;
   /** Keep today's stored session while revising around a new input. */
   keepToday?: boolean;
+  /**
+   * Whether the new athlete text needs the separate reading. Undefined means
+   * the caller had no reply to judge it, so the reading fails open.
+   */
+  athleteReadingNeeded?: boolean | undefined;
+  /** Activities a reply judged materially changed by their comment. */
+  reanalyzeActivityIds?: readonly string[] | undefined;
 }
 
 /**

@@ -573,7 +573,7 @@ describe("replyToUnansweredActivityComments", () => {
       { userId: 42, today: "2026-10-21" },
     );
 
-    expect(result).toHaveLength(2);
+    expect(result.replies).toHaveLength(2);
     expect(saved).toEqual([
       { target: "1", reply: "Good hills session." },
       { target: "2", reply: "Keep the next run easy." },
@@ -616,7 +616,7 @@ describe("replyToUnansweredActivityComments", () => {
       { userId: 42, today: "2026-10-21" },
     );
 
-    expect(result.map((reply) => reply.planChangeNeeded)).toEqual([
+    expect(result.replies.map((reply) => reply.planChangeNeeded)).toEqual([
       false,
       false,
     ]);
@@ -661,10 +661,119 @@ describe("replyToUnansweredActivityComments", () => {
       { userId: 42, today: "2026-10-21" },
     );
 
-    expect(result).toMatchObject([
+    expect(result.replies).toMatchObject([
       { planChangeScope: "season" },
       { planChangeScope: "week" },
     ]);
+  });
+
+  it("collects the reading signal and the activities to re-read", async () => {
+    const provider = new FakeProvider(
+      JSON.stringify({
+        replies: [
+          {
+            id: "1",
+            reply: "That explains the power.",
+            athleteReadingNeeded: false,
+            analysisRegenerationNeeded: true,
+          },
+          {
+            id: "2",
+            reply: "I weighed 82 kg this morning.",
+            athleteReadingNeeded: true,
+            analysisRegenerationNeeded: false,
+          },
+        ],
+      }),
+    );
+
+    const result = await replyToUnansweredActivityComments(
+      deps(provider, {
+        loadUnansweredComments: () =>
+          Promise.resolve([
+            { activityId: "1", comment: "The power meter was wrong." },
+            { activityId: "2", comment: "Weighed 82 kg." },
+          ]),
+        saveReply: (input) =>
+          Promise.resolve({
+            kind: input.kind,
+            target: input.target,
+            text: input.reply,
+            model: input.model,
+            generatedAt: new Date(),
+            planChangeNeeded: input.planChangeNeeded,
+            planChangeScope: input.planChangeScope,
+          }),
+      }),
+      { userId: 42, today: "2026-10-21" },
+    );
+
+    expect(result.athleteReadingNeeded).toBe(true);
+    expect(result.reanalyzeActivityIds).toEqual(["1"]);
+  });
+
+  it("skips the reading only when every reply says it is not needed", async () => {
+    const provider = new FakeProvider(
+      JSON.stringify({
+        replies: [
+          {
+            id: "1",
+            reply: "The plan stands.",
+            athleteReadingNeeded: false,
+          },
+        ],
+      }),
+    );
+
+    const result = await replyToUnansweredActivityComments(
+      deps(provider, {
+        loadUnansweredComments: () =>
+          Promise.resolve([{ activityId: "1", comment: "Felt fine." }]),
+        saveReply: (input) =>
+          Promise.resolve({
+            kind: input.kind,
+            target: input.target,
+            text: input.reply,
+            model: input.model,
+            generatedAt: new Date(),
+            planChangeNeeded: input.planChangeNeeded,
+            planChangeScope: input.planChangeScope,
+          }),
+      }),
+      { userId: 42, today: "2026-10-21" },
+    );
+
+    expect(result.athleteReadingNeeded).toBe(false);
+    expect(result.reanalyzeActivityIds).toEqual([]);
+  });
+
+  it("fails the reading open when a batched reply is missing", async () => {
+    const provider = new FakeProvider(
+      JSON.stringify({ replies: [{ id: "1", reply: "Good." }] }),
+    );
+
+    const result = await replyToUnansweredActivityComments(
+      deps(provider, {
+        loadUnansweredComments: () =>
+          Promise.resolve([
+            { activityId: "1", comment: "Felt strong." },
+            { activityId: "2", comment: "Weighed 82 kg." },
+          ]),
+        saveReply: (input) =>
+          Promise.resolve({
+            kind: input.kind,
+            target: input.target,
+            text: input.reply,
+            model: input.model,
+            generatedAt: new Date(),
+            planChangeNeeded: input.planChangeNeeded,
+            planChangeScope: input.planChangeScope,
+          }),
+      }),
+      { userId: 42, today: "2026-10-21" },
+    );
+
+    expect(result.athleteReadingNeeded).toBe(true);
   });
 
   it("stops without saving when the run is superseded", async () => {

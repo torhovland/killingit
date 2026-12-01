@@ -11,11 +11,18 @@ describe("coaching activity comments", () => {
     } = { value: null };
     let keepToday: boolean | undefined;
     let askedForReplies: boolean | undefined;
+    const clearedQuestion: {
+      value: { userId: number; activityId: string } | null;
+    } = { value: null };
 
     const app = makeApp({
       createActivityComment: (userId, input) => {
         saved.value = { userId, ...input };
         return Promise.resolve(true);
+      },
+      clearPendingActivityQuestion: (userId, activityId) => {
+        clearedQuestion.value = { userId, activityId };
+        return Promise.resolve();
       },
       startCoachRun: (_deps, options) => {
         keepToday = options.keepToday;
@@ -44,6 +51,10 @@ describe("coaching activity comments", () => {
     });
     expect(keepToday).toBe(true);
     expect(askedForReplies).toBe(true);
+    expect(clearedQuestion.value).toEqual({
+      userId: 42,
+      activityId: "123",
+    });
     const body = (await res.json()) as { reply: { text: string } | null };
     expect(body.reply).toBeNull();
   });
@@ -134,8 +145,13 @@ describe("coaching activity comments", () => {
 
   it("refuses to add a second comment to the same activity", async () => {
     let triggered = false;
+    let cleared = false;
     const app = makeApp({
       createActivityComment: () => Promise.resolve(false),
+      clearPendingActivityQuestion: () => {
+        cleared = true;
+        return Promise.resolve();
+      },
       triggerPlanGeneration: () => {
         triggered = true;
         return Promise.resolve(true);
@@ -156,6 +172,7 @@ describe("coaching activity comments", () => {
 
     expect(res.status).toBe(409);
     expect(triggered).toBe(false);
+    expect(cleared).toBe(false);
   });
 
   it("edits the existing comment and refreshes replies and the plan", async () => {
@@ -163,14 +180,18 @@ describe("coaching activity comments", () => {
       value: { userId: number; activityId: string; comment: string } | null;
     } = { value: null };
     let started = false;
+    let reanalyzeActivityIds: readonly string[] | undefined;
+    let athleteReadingNeeded: boolean | undefined;
 
     const app = makeApp({
       updateActivityComment: (userId, input) => {
         saved.value = { userId, ...input };
         return Promise.resolve(true);
       },
-      startCoachRun: () => {
+      startCoachRun: (_deps, options) => {
         started = true;
+        reanalyzeActivityIds = options.reanalyzeActivityIds;
+        athleteReadingNeeded = options.athleteReadingNeeded;
         return Promise.resolve();
       },
     });
@@ -194,6 +215,8 @@ describe("coaching activity comments", () => {
       comment: "On reflection, the hills felt harder than I said.",
     });
     expect(started).toBe(true);
+    expect(reanalyzeActivityIds).toEqual(["123"]);
+    expect(athleteReadingNeeded).toBe(true);
     const body = (await res.json()) as { reply: { text: string } | null };
     expect(body.reply).toBeNull();
   });

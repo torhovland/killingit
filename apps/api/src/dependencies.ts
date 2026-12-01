@@ -58,6 +58,7 @@ import type {
 } from "./plans/inputs.js";
 import type {
   answerCoachQuestion,
+  clearPendingActivityQuestion,
   loadAnsweredCoachQuestions,
   loadCoachQuestion,
   loadPendingCoachQuestion,
@@ -146,6 +147,9 @@ export interface AppDependencies {
     PlanTriggerDependencies["saveCoachQuestions"] | undefined;
   clearPendingCoachQuestions?:
     PlanTriggerDependencies["clearPendingCoachQuestions"] | undefined;
+  /** Clears a pending question about an activity when its comment changes. */
+  clearPendingActivityQuestion?:
+    typeof clearPendingActivityQuestion | undefined;
   /** Stored food log for the coaching and plan prompts. */
   loadDiet?: typeof loadDietContext | undefined;
   loadStoredFeed?: typeof loadStoredActivityFeed | undefined;

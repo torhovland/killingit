@@ -65,8 +65,9 @@ const MAX_PROMPT_SAMPLES = 90;
 
 /**
  * Recorded with each stored analysis for provenance. Changing it does not
- * invalidate a cached analysis: only a newer athlete comment makes an analysis
- * stale, so a prompt edit or a model change does not re-bill the athlete.
+ * invalidate a cached analysis: only a reply that asks to re-read a workout
+ * after a material comment does, so a prompt edit or a model change does not
+ * re-bill the athlete.
  */
 export const ANALYSIS_PROMPT_VERSION = 22;
 
@@ -268,9 +269,10 @@ function channelStats(
 
 /**
  * Builds the chat messages that ask the coach to analyse one activity. The
- * prompt includes the current week plan when available, the athlete's comment,
- * the summary, aggregate channel stats, and a downsampled time-series table so
- * the model can inspect how the workout unfolded.
+ * prompt includes the current week plan when available, the summary, aggregate
+ * channel stats, and a downsampled time-series table so the model can inspect
+ * how the workout unfolded. A comment is included only when the reply judged
+ * that it changes how the workout should be read.
  */
 export function buildActivityAnalysisMessages(
   activity: Activity,
@@ -512,9 +514,10 @@ function formatClosing(weekFit: WeekFit, random: () => number): string[] {
 
 /**
  * Builds the user message that asks the coach to review one activity. It renders
- * the plan fit, the athlete context, the summary, the athlete's comment, the
- * aggregate channel stats and a downsampled time-series table so the model can
- * inspect how the workout unfolded.
+ * the plan fit, the athlete context, the summary, the athlete's comment when the
+ * reply asked to re-read a materially changed workout, the aggregate channel
+ * stats and a downsampled time-series table so the model can inspect how the
+ * workout unfolded.
  */
 function buildActivityAnalysisPrompt(
   activity: Activity,

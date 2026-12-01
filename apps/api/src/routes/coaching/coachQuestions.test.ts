@@ -55,7 +55,11 @@ describe("coach questions", () => {
     const saved: {
       value: { answer: string; reply: string | null } | null;
     } = { value: null };
-    const runs: Array<{ reply: boolean | undefined; today: string }> = [];
+    const runs: Array<{
+      reply: boolean | undefined;
+      today: string;
+      athleteReadingNeeded: boolean | undefined;
+    }> = [];
     const app = makeApp({
       loadCoachQuestion: () => Promise.resolve(pendingCoachQuestion),
       replyToCoachQuestion: () =>
@@ -65,6 +69,8 @@ describe("coach questions", () => {
           generatedAt: new Date("2026-10-20T10:00:00Z"),
           planChangeNeeded: true,
           planChangeScope: "season",
+          athleteReadingNeeded: true,
+          analysisRegenerationNeeded: false,
         }),
       answerCoachQuestion: (input) => {
         saved.value = { answer: input.answer, reply: input.reply };
@@ -80,7 +86,11 @@ describe("coach questions", () => {
         });
       },
       startCoachRun: (_deps, options) => {
-        runs.push({ reply: options.reply, today: options.today });
+        runs.push({
+          reply: options.reply,
+          today: options.today,
+          athleteReadingNeeded: options.athleteReadingNeeded,
+        });
         return Promise.resolve();
       },
     });
@@ -101,7 +111,9 @@ describe("coach questions", () => {
       answer: "About six hours.",
       reply: "Six hours is enough for a steady base.",
     });
-    expect(runs).toEqual([{ reply: true, today: "2026-10-20" }]);
+    expect(runs).toEqual([
+      { reply: true, today: "2026-10-20", athleteReadingNeeded: true },
+    ]);
   });
 
   it("falls back to the account time zone when the request omits one", async () => {
@@ -157,6 +169,8 @@ describe("coaching by-the-way questions", () => {
           generatedAt: new Date("2026-10-21T12:00:00Z"),
           planChangeNeeded: false,
           planChangeScope: "none",
+          athleteReadingNeeded: false,
+          analysisRegenerationNeeded: false,
         });
       },
       triggerPlanGeneration: () => {

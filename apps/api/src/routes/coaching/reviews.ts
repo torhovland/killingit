@@ -62,20 +62,29 @@ export function createReviewHandlers(deps: ResolvedCoachingDependencies) {
 
     // The request's zone wins; the stored setting is the fallback.
     const timeZone = input.timezone ?? user.timezone ?? undefined;
-    const coachReply = await replyTo(deps, user.id, input.today, timeZone, {
-      kind: review.kind === "week" ? "week_review" : "block_review",
-      startDate: stored.startDate,
-      endDate: stored.endDate,
-      summary: stored.summary,
-      comment: input.comment,
-    });
+    const { reply: coachReply, athleteReadingNeeded } = await replyTo(
+      deps,
+      user.id,
+      input.today,
+      timeZone,
+      {
+        kind: review.kind === "week" ? "week_review" : "block_review",
+        startDate: stored.startDate,
+        endDate: stored.endDate,
+        summary: stored.summary,
+        comment: input.comment,
+      },
+    );
 
     // The run reads the comment and settles the plan's inputs; the reply's flag
-    // decides whether it also pays for a plan completion.
+    // decides whether it also pays for a plan completion, and whether its text
+    // needs the separate athlete reading.
     await deps.trigger(deps.triggerDeps, {
       userId: user.id,
       today: input.today,
       timezone: timeZone,
+      // An edit can remove a measurement or event the old comment stated.
+      athleteReadingNeeded: mode === "edit" ? true : athleteReadingNeeded,
     });
 
     return c.json(

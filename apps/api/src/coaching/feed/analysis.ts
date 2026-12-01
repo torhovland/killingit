@@ -35,10 +35,7 @@ import {
   loadActivityFeedback,
   type ActivityFeedback,
 } from "../../plans/replies.js";
-import {
-  clearPendingActivityQuestion,
-  saveCoachQuestions,
-} from "../../plans/coachQuestions.js";
+import { saveCoachQuestions } from "../../plans/coachQuestions.js";
 import { dbPlanStore, type StoredPlan } from "../../plans/store.js";
 import {
   buildActivityLoads,
@@ -52,7 +49,6 @@ import {
   ftpHistoryPoints,
   type ThresholdTimeline,
 } from "../../training/thresholds.js";
-import { commentIsNewerThanAnalysis } from "../analysisFreshness.js";
 import { failedAnalysis, withStoredAnalysis } from "./presenter.js";
 
 /** Bounded concurrency so a batch does not flood OpenRouter. */
@@ -93,6 +89,8 @@ interface AnalyzeMissingParams {
   model: string;
   latest: readonly Activity[];
   refresh: boolean;
+  /** Activities whose stored analysis must be regenerated with the comment. */
+  reanalyzeActivityIds: ReadonlySet<string>;
   inputs: AnalysisInputs;
   today: string;
   timezone: string | undefined;
@@ -109,6 +107,7 @@ interface AnalyzeOneParams {
   ftp: ThresholdTimeline | null;
   cached: ReadonlyMap<number, StoredAnalysis>;
   cachedProgram: ReadonlyMap<number, StoredAnalysis>;
+  reanalyzeActivityIds: ReadonlySet<string>;
 }
 
 interface SaveFreshAnalysisParams {
@@ -158,8 +157,9 @@ export async function loadAnalysisInputs(
 }
 
 /**
- * Reuses stored analyses unless the athlete commented after them, analyses the
- * rest concurrently, and stores the FTP and body estimates they returned.
+ * Reuses stored analyses unless the caller asked to re-read a workout for a
+ * comment the reply judged material, analyses the rest concurrently, and stores
+ * the FTP and body estimates they returned.
  */
 export async function analyzeMissing(
   params: AnalyzeMissingParams,
@@ -189,6 +189,7 @@ export async function analyzeMissing(
         ftp: params.inputs.ftp,
         cached,
         cachedProgram,
+        reanalyzeActivityIds: params.reanalyzeActivityIds,
       }),
   );
   await recordActivityEstimates(params.userId, outcomes);
@@ -274,12 +275,11 @@ async function analyzeOne(
   const { activity, feedback } = params;
   const cachedAnalysis = params.cached.get(activity.id);
   const program = params.cachedProgram.get(activity.id) ?? null;
-  // A comment saved after the analysis carries information the last analysis
-  // could not see, so regenerate instead of reusing it.
-  if (
-    cachedAnalysis !== undefined &&
-    !commentIsNewerThanAnalysis(cachedAnalysis, feedback?.commentUpdatedAt)
-  ) {
+  // The workout review is independent of the athlete's comment. Only the reply
+  // that judged a comment material asks for this activity to be re-read, and
+  // then the comment is the reason.
+  const reanalyze = params.reanalyzeActivityIds.has(String(activity.id));
+  if (cachedAnalysis !== undefined && !reanalyze) {
     return {
       activity: withStoredAnalysis(activity, cachedAnalysis, program, feedback),
     };
@@ -295,7 +295,7 @@ async function analyzeOne(
         ...params.context,
         currentFtpWatts: currentFtpAt(params.ftp, activityDate),
       },
-      feedback?.comment ?? null,
+      reanalyze ? (feedback?.comment ?? null) : null,
     );
     const saved = await saveFreshAnalysis({
       userId: params.userId,
@@ -341,10 +341,7 @@ function currentFtpAt(
   return ftpBaselineAt(ftp, date);
 }
 
-/**
- * Stores a regenerated analysis and replaces the question the previous one
- * asked about this activity, keeping the new result's question if it has one.
- */
+/** Stores a regenerated analysis and any clarification question it asked. */
 async function saveFreshAnalysis(
   params: SaveFreshAnalysisParams,
 ): Promise<StoredAnalysis> {
@@ -358,14 +355,6 @@ async function saveFreshAnalysis(
     planChangeNeeded: result.planChangeNeeded,
     planChangeScope: result.planChangeScope,
   });
-  try {
-    await clearPendingActivityQuestion(
-      params.userId,
-      String(params.activityId),
-    );
-  } catch (err) {
-    console.error("[coaching] could not clear stale coach questions:", err);
-  }
   if (result.coachQuestion !== undefined && result.coachQuestion !== null) {
     try {
       await saveCoachQuestions({

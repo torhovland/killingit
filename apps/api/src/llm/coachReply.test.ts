@@ -57,6 +57,8 @@ describe("readCoachReplyText", () => {
       text: "Good work, keep Thursday easy.",
       planChangeScope: "day",
       planChangeNeeded: undefined,
+      athleteReadingNeeded: undefined,
+      analysisRegenerationNeeded: undefined,
     });
   });
 
@@ -67,6 +69,8 @@ describe("readCoachReplyText", () => {
       text: "Nice session.",
       planChangeScope: "week",
       planChangeNeeded: true,
+      athleteReadingNeeded: true,
+      analysisRegenerationNeeded: false,
     });
   });
 
@@ -75,6 +79,8 @@ describe("readCoachReplyText", () => {
       text: "Nice session.",
       planChangeScope: undefined,
       planChangeNeeded: undefined,
+      athleteReadingNeeded: undefined,
+      analysisRegenerationNeeded: undefined,
     });
   });
 
@@ -88,6 +94,8 @@ describe("readCoachReplyText", () => {
       text: "",
       planChangeScope: "season",
       planChangeNeeded: undefined,
+      athleteReadingNeeded: undefined,
+      analysisRegenerationNeeded: undefined,
     });
   });
 });
@@ -108,6 +116,8 @@ describe("generateCoachReply", () => {
       text: "Good work, keep Thursday easy.",
       planChangeNeeded: true,
       planChangeScope: "day",
+      athleteReadingNeeded: true,
+      analysisRegenerationNeeded: false,
     });
   });
 
@@ -126,6 +136,8 @@ describe("generateCoachReply", () => {
       text: "Sure, row instead.",
       planChangeNeeded: false,
       planChangeScope: "none",
+      athleteReadingNeeded: false,
+      analysisRegenerationNeeded: false,
     });
   });
 
@@ -142,6 +154,8 @@ describe("generateCoachReply", () => {
       text: "Nice session.",
       planChangeNeeded: true,
       planChangeScope: "season",
+      athleteReadingNeeded: true,
+      analysisRegenerationNeeded: false,
     });
   });
 });

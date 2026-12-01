@@ -83,7 +83,8 @@ Weather and daylight are included in the plan prompts; see
 4. The prompt includes recorded timeseries data, and the analysis references
    concrete values from it.
 5. Cached analyses are reused on revisit and across model or prompt-version
-   changes; only a newer athlete comment or forcing a refresh regenerates them.
+   changes; only a reply that asks to re-read a materially changed workout, or
+   forcing a refresh, regenerates them.
 6. A single failed analysis does not blank the page; the card shows the error.
 7. Unit tests cover the prompt/timeseries compression, the OpenRouter client,
    the shared schemas, and the activity card; all four quality gates pass.

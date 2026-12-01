@@ -17,6 +17,7 @@ import {
   ATHLETE_INPUT_RULES,
   COACH_AMBITION_RULES,
   GLOBAL_PROMPT_RULES,
+  REPLY_INPUT_SIGNAL_RULES,
   REPLY_PLAN_CHANGE_RULES,
   SPOKEN_ANSWER_RULES,
   TEXT_FORMATTING_RULES,
@@ -187,6 +188,7 @@ describe("buildCoachReplyMessages", () => {
     );
 
     expect(messages[0]?.content).toContain(REPLY_PLAN_CHANGE_RULES);
+    expect(messages[0]?.content).toContain(REPLY_INPUT_SIGNAL_RULES);
     expect(messages[0]?.content).not.toContain(
       "explain how it affects the plan",
     );

@@ -547,6 +547,14 @@ export const PLAN_CHANGE_SCOPE_RULES = `Also decide the highest level of the tra
 export const REPLY_PLAN_CHANGE_RULES = `In the reply, say plainly which level of the plan this changes and what you'll change, naming the day, week, block or season. When it changes nothing, say the plan stands. Never promise an adjustment that "planChangeScope" says won't happen.`;
 
 /**
+ * The two internal signals a coach reply reports so a later phase does not
+ * repeat work the reply has already read. Neither is shown to the athlete.
+ */
+export const REPLY_INPUT_SIGNAL_RULES = `Also report two internal signals about the input, without mentioning them in the reply.
+Set "athleteReadingNeeded" to true when the input states a measurement about the athlete (body weight, body-fat percentage, or a threshold such as FTP, threshold heart rate or threshold pace) or a dated goal, event, trip or commitment; set it to false when the input is only feedback, praise, a question or context. Do not extract or repeat the values here.
+Set "analysisRegenerationNeeded" to true only when the input changes how the recorded workout should be read, for example the athlete was ill or injured, stopped early, the recording or power data was wrong, or the effort was not what the numbers suggest. Set it to false for ordinary feedback, for a comment that agrees with the analysis, and for a weekly note, manual activity, or week or block review comment.`;
+
+/**
  * The two notes fields every structured coach response carries. The
  * clarification question is shown to the athlete; model remarks are reviewed
  * by the admin.
@@ -719,7 +727,9 @@ export const COACH_ANALYSIS_RESPONSE_RULES = promptSections(
 
 /** The fields of a coach reply, shared by the single and batched contracts. */
 export const COACH_REPLY_FIELDS_CONTRACT = `"reply": "string",
-  "planChangeScope": "none | day | week | block | season"`;
+  "planChangeScope": "none | day | week | block | season",
+  "athleteReadingNeeded": true,
+  "analysisRegenerationNeeded": false`;
 
 /** The JSON contract for one coach reply. */
 const COACH_REPLY_CONTRACT = `{ ${COACH_REPLY_FIELDS_CONTRACT} }`;
