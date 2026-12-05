@@ -14,6 +14,7 @@ import {
   MAX_COMPLETION_TOKENS,
   RESCUE_COMPLETION_TOKENS,
 } from "./planBudget.js";
+import { preparePromptForModel } from "./promptCaching.js";
 
 export interface CompletionCredentials {
   apiKey: string;
@@ -111,6 +112,9 @@ export async function completeWithFallbacks(
   const budget = options.budget ?? createCompletionBudget();
   const attempts = attemptLadder(options.maxTokens);
   const ofAttempts = Math.min(attempts.length, budget.attemptsRemaining);
+  // Apply the prompt's cache markers once, for a model that supports them. A
+  // model without support gets the same text as plain strings.
+  const prepared = preparePromptForModel(messages, credentials.model);
 
   let lastError: unknown;
   for (const [index, attempt] of attempts.entries()) {
@@ -131,10 +135,11 @@ export async function completeWithFallbacks(
       return await provider.complete({
         apiKey: credentials.apiKey,
         model: credentials.model,
-        messages,
+        messages: prepared.messages,
         temperature: options.temperature,
         maxTokens: attempt.maxTokens,
         reasoning: attempt.reasoning,
+        promptCacheOptions: prepared.cacheOptions,
         kind: options.kind,
         // The deadline aborts an attempt that would outlive the budget, so a
         // slow model cannot stretch one call past its wall-clock allowance.

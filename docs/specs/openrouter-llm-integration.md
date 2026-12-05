@@ -35,7 +35,13 @@ coach analysis on the main page.
    `docs/specs/credential-encryption.md`.
 3. **Provider-agnostic LLM seam** (`LlmProvider`) implemented by OpenRouter:
    `listModels`, `validateKey`, `complete`.
-4. **Coach analysis for activities**:
+4. **Prompt caching for the plan prompts.** The plan prompts mark the system
+   message and the plan-context prefix as reusable, and the completion layer
+   sends the markers to an Anthropic model or an OpenAI GPT-5.6+ model, which
+   OpenRouter serves with explicit cache breakpoints. OpenAI also receives a
+   30-minute explicit TTL. Other models receive the same prompt as plain strings
+   and keep automatic caching. See `docs/specs/prompt-caching.md` and ADR 0069.
+5. **Coach analysis for activities**:
    - Sync the last 42 days of Garmin activities.
    - Analyse the latest activities (default 10, max 20), each with a prompt
      containing the summary, the current week's planned sessions, aggregate
@@ -47,11 +53,11 @@ coach analysis on the main page.
      strength session).
    - Return activity data with the analysis (or a per-activity error) for the
      main page.
-5. **Analysis cache** in `activity_analyses` keyed by account, activity id and
+6. **Analysis cache** in `activity_analyses` keyed by account, activity id and
    kind. A stored analysis is reused across model and prompt-version changes, so
    changing either does not re-bill the athlete; `?refresh=true` forces
    regeneration.
-6. **Main page** showing the latest activities with their analysis, model, and
+7. **Main page** showing the latest activities with their analysis, model, and
    generation time; "Sync & re-analyze" forces a fresh pass. The last
    successful feed is cached per account in browser storage so existing cards
    are visible as soon as the page loads, before the new sync finishes.

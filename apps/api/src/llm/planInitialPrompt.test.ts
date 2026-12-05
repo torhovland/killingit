@@ -13,6 +13,7 @@ import {
   SEASON_INTRODUCTION_RULES,
   TRAINING_LOAD_RULES,
 } from "./promptRules.js";
+import { formatPlanContext } from "./planContext.js";
 
 const answers = [
   {
@@ -95,6 +96,32 @@ function blockSystemPrompt(): string {
 function blockUserPrompt(input: InitialBlockInput): string {
   return buildInitialBlockMessages(input)[1]?.content ?? "";
 }
+
+describe("plan prompt caching", () => {
+  function contextPrefix(
+    input: Parameters<typeof formatPlanContext>[0],
+  ): string {
+    return formatPlanContext(input).join("\n");
+  }
+
+  it("marks the system prompt and plan context of the season plan", () => {
+    const prefix = contextPrefix(base);
+    const messages = buildSeasonPlanMessages(base);
+
+    expect(messages[0]?.cachePrefixChars).toBe(messages[0]?.content.length);
+    expect(messages[1]?.cachePrefixChars).toBe(prefix.length);
+    expect(messages[1]?.content.slice(0, prefix.length)).toBe(prefix);
+  });
+
+  it("marks the system prompt and plan context of the first block", () => {
+    const prefix = contextPrefix(base);
+    const messages = buildInitialBlockMessages({ ...base, season });
+
+    expect(messages[0]?.cachePrefixChars).toBe(messages[0]?.content.length);
+    expect(messages[1]?.cachePrefixChars).toBe(prefix.length);
+    expect(messages[1]?.content.slice(0, prefix.length)).toBe(prefix);
+  });
+});
 
 describe("season plan prompt", () => {
   it("requires state of the art training science and a JSON season", () => {

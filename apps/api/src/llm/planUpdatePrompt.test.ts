@@ -6,6 +6,7 @@ import {
   makeWeek,
 } from "../testFixtures/plan.js";
 import { missingFragments } from "../testFixtures/prompts.js";
+import { formatPlanContext } from "./planContext.js";
 import {
   BLOCK_CONTRACT,
   BODY_METRIC_POINT_CONTRACT,
@@ -207,6 +208,47 @@ function dailyUserPrompt(input: DailyUpdateInput): string {
 function weeklyUserPrompt(input: WeeklyUpdateInput): string {
   return buildWeeklyUpdateMessages(input)[1]?.content ?? "";
 }
+
+describe("plan prompt caching", () => {
+  /** The reusable prefix of a plan prompt: the shared plan context. */
+  function contextPrefix(
+    input: Parameters<typeof formatPlanContext>[0],
+  ): string {
+    return formatPlanContext(input).join("\n");
+  }
+
+  function expectMarkedPrefix(
+    messages: ReturnType<typeof buildPlanUpdateMessages>,
+    prefix: string,
+  ): void {
+    expect(messages[0]?.cachePrefixChars).toBe(messages[0]?.content.length);
+    expect(messages[1]?.cachePrefixChars).toBe(prefix.length);
+    expect(messages[1]?.content.slice(0, prefix.length)).toBe(prefix);
+  }
+
+  it("marks the system prompt and plan context of a plan update", () => {
+    const input = updateInput({ revision: { ...fullRevision } });
+
+    expectMarkedPrefix(buildPlanUpdateMessages(input), contextPrefix(input));
+  });
+
+  it("marks the system prompt and plan context of a daily update", () => {
+    const input = { ...base, season, block, week };
+
+    expectMarkedPrefix(buildDailyUpdateMessages(input), contextPrefix(input));
+  });
+
+  it("marks the system prompt and plan context of a weekly update", () => {
+    const input = {
+      ...base,
+      season,
+      block,
+      weekStartDate: "2026-10-26",
+    };
+
+    expectMarkedPrefix(buildWeeklyUpdateMessages(input), contextPrefix(input));
+  });
+});
 
 /**
  * The fragments each update prompt composes. A prompt that drops a shared rule,

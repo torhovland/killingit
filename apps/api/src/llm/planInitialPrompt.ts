@@ -56,33 +56,46 @@ const INITIAL_BLOCK_SYSTEM_PROMPT = promptSections(
 );
 
 export function buildSeasonPlanMessages(input: SeasonPlanInput): LlmMessage[] {
+  const prompt = buildSeasonPlanPrompt(input);
   return systemUserMessages(
     SEASON_PLAN_SYSTEM_PROMPT,
-    buildSeasonPlanPrompt(input),
+    prompt.text,
+    prompt.cachePrefixChars,
   );
 }
 
-function buildSeasonPlanPrompt(input: SeasonPlanInput): string {
-  return [
-    ...formatPlanContext(input),
+function buildSeasonPlanPrompt(input: SeasonPlanInput): {
+  text: string;
+  cachePrefixChars: number;
+} {
+  const context = formatPlanContext(input);
+  const text = [
+    ...context,
     "",
     "Create the season plan.",
     jsonTopLevelKeys(["season", "bodyMetrics"]),
   ].join("\n");
+  return { text, cachePrefixChars: context.join("\n").length };
 }
 
 export function buildInitialBlockMessages(
   input: InitialBlockInput,
 ): LlmMessage[] {
+  const prompt = buildInitialBlockPrompt(input);
   return systemUserMessages(
     INITIAL_BLOCK_SYSTEM_PROMPT,
-    buildInitialBlockPrompt(input),
+    prompt.text,
+    prompt.cachePrefixChars,
   );
 }
 
-function buildInitialBlockPrompt(input: InitialBlockInput): string {
-  return [
-    ...formatPlanContext(input),
+function buildInitialBlockPrompt(input: InitialBlockInput): {
+  text: string;
+  cachePrefixChars: number;
+} {
+  const context = formatPlanContext(input);
+  const text = [
+    ...context,
     "",
     "Current season plan:",
     formatSeasonPlan(input.season),
@@ -90,4 +103,5 @@ function buildInitialBlockPrompt(input: InitialBlockInput): string {
     "Create the first block.",
     jsonTopLevelKeys(["block", "bodyMetrics"]),
   ].join("\n");
+  return { text, cachePrefixChars: context.join("\n").length };
 }

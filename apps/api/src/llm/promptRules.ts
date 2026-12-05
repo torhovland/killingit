@@ -23,6 +23,13 @@ import { addDays, DEFAULT_DIET_GOAL, weekDates } from "@killingit/shared";
 export interface LlmMessage {
   role: "system" | "user";
   content: string;
+  /**
+   * The length in characters of a reusable prefix of `content`, such as the
+   * plan context before the revision request. The completion layer turns it
+   * into an explicit cache breakpoint for a model that supports one and drops
+   * it otherwise. It is never sent to the provider.
+   */
+  cachePrefixChars?: number | undefined;
 }
 
 /**
@@ -781,11 +788,26 @@ export function jsonShape(contract?: string): string {
  * and response contract, one user message with the athlete's context. A prompt
  * that attaches an image builds the provider messages itself, because its user
  * content is a list of parts rather than a string.
+ *
+ * `cachePrefixChars` marks the reusable part of the user message, such as the
+ * plan context before a revision request. When it is supplied, the whole system
+ * message is marked too, because the rules and contract are the most stable
+ * prefix of every plan prompt. The completion layer applies the markers only
+ * for a model that supports explicit cache breakpoints.
  */
-export function systemUserMessages(system: string, user: string): LlmMessage[] {
+export function systemUserMessages(
+  system: string,
+  user: string,
+  cachePrefixChars?: number,
+): LlmMessage[] {
   return [
-    { role: "system", content: system },
-    { role: "user", content: user },
+    {
+      role: "system",
+      content: system,
+      cachePrefixChars:
+        cachePrefixChars === undefined ? undefined : system.length,
+    },
+    { role: "user", content: user, cachePrefixChars },
   ];
 }
 
