@@ -20,10 +20,12 @@ not like a report attached to the plan.
 ### In scope
 
 1. A `CoachQuote` primitive in `apps/web/src/components/` that renders a
-   `<figure>` as a three-column grid: a decorative lime quote mark, a
-   `<blockquote>` containing the formatted rationale, and the coach portrait.
-   The grid is `30px 1fr 56px` with an `18px` gap at normal widths and drops to
-   `22px 1fr 44px` with a `12px` gap below `520px`. It replaces the rationale
+   `<figure>` with a decorative lime quote mark floated into the top-left
+   corner and the coach portrait floated into the top-right corner. A
+   `<blockquote>` containing the formatted rationale wraps beside both and uses
+   the full width below them, so a narrow mobile quote is not squeezed between
+   two fixed columns. The mark and portrait are `30px` and `56px` at normal
+   widths and `22px` and `44px` below `520px`. It replaces the rationale
    heading in the season, block, week and day plan sections.
 2. A `CoachAvatar` primitive that draws the coach as a detailed inline SVG
    portrait in the brand palette: a head and shoulders with a beard, sweater
@@ -52,10 +54,10 @@ not like a report attached to the plan.
 
 ## Acceptance criteria
 
-1. `CoachQuote` renders a real `<blockquote>` between the quote mark and the
-   coach portrait, keeps the caller's test id and optional layout class, uses
-   the responsive quote grid, and formats paragraphs and lists through
-   `FormattedText`.
+1. `CoachQuote` renders a real `<blockquote>` between the floated quote mark
+   and coach portrait, keeps the caller's test id and optional layout class, wraps
+   the text around both floats, and formats paragraphs and lists through
+   `FormattedText` in its normal-flow layout.
 2. Season, block, week and today/tomorrow day rationales render through
    `CoachQuote`; no plan section shows a "Coach's rationale" heading.
 3. The day's optional-session box is unchanged.
@@ -81,10 +83,11 @@ change.
   skin, hair, beard and cap-shading tones are illustration colours kept with
   the artwork. The SVG is labelled "Your coach".
 - `apps/web/src/components/CoachQuote.tsx` owns the quote layout: the quote
-  mark, the `<blockquote>` and the portrait in one responsive grid, with the
-  inset surface, steel border, quote-mark glow and avatar ring from the
-  reference design. It reuses `FormattedText`, so lists and paragraphs render
-  as they do elsewhere.
+  mark floats left, the portrait floats right, and the `<blockquote>` wraps its
+  text around them before using the full width below, with the inset surface,
+  steel border, quote-mark glow and avatar ring from the reference design. It
+  reuses `FormattedText` in its `flow` layout, so lists and paragraphs render
+  as they do elsewhere while still wrapping around the floats.
 - `SeasonSection`, `BlockSection`, `WeekSection` and `DayCard` replace their
   rationale block with `CoachQuote`, keeping the existing test ids
   (`season-rationale`, `block-rationale`, `week-rationale` and
@@ -99,8 +102,10 @@ change.
 ## Testing
 
 - `apps/web/src/components/CoachQuote.test.tsx` asserts the figure, quote mark,
-  labelled portrait, blockquote, formatted lists, responsive grid, test id and
-  caller class, and that no rationale heading is emitted.
+  labelled portrait, blockquote, formatted lists, floated corners, normal-flow
+  text, test id and caller class, and that no rationale heading is emitted.
+- `apps/web/src/FormattedText.test.tsx` asserts the optional `flow` layout keeps
+  block spacing while laying the blocks out in normal flow.
 - `CoachPlanView.levels.test.tsx` asserts the week, block and season rationales
   render inside a blockquote, and `CoachPlanView.test.tsx` keeps covering the
   day rationale.
