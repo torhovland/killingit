@@ -90,7 +90,12 @@ export function isLlmAbortError(err: unknown): err is LlmAbortError {
 
 /** One part of a multimodal message. Text-only prompts use a plain string. */
 export type LlmContentPart =
-  | { type: "text"; text: string }
+  | {
+      type: "text";
+      text: string;
+      /** Marks the end of a reusable prefix OpenRouter may cache. */
+      cache_control?: { type: "ephemeral" } | undefined;
+    }
   | { type: "image_url"; image_url: { url: string } };
 
 /**
@@ -101,6 +106,12 @@ export type LlmContentPart =
 export interface LlmProviderMessage {
   role: "system" | "user" | "assistant";
   content: string | LlmContentPart[];
+  /**
+   * A reusable prefix of `content`, in characters. The completion layer turns
+   * it into a cache breakpoint for a supported model and removes it otherwise,
+   * so it never reaches the provider as a message field.
+   */
+  cachePrefixChars?: number | undefined;
 }
 
 /** The text of a message, ignoring any attached images. */

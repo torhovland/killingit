@@ -370,24 +370,27 @@ function revisionInstructions(
 
 export function buildPlanUpdateMessages(input: PlanUpdateInput): LlmMessage[] {
   const levels = planUpdateResponseLevels(input.revision);
+  const prompt = buildPlanUpdatePrompt(input, levels);
   return systemUserMessages(
     planUpdateSystemPrompt(levels),
-    buildPlanUpdatePrompt(input, levels),
+    prompt.text,
+    prompt.cachePrefixChars,
   );
 }
 
 function buildPlanUpdatePrompt(
   input: PlanUpdateInput,
   levels: PlanUpdateResponseLevels,
-): string {
+): { text: string; cachePrefixChars: number } {
   const weekStart = startOfWeek(input.today);
   const tomorrowDate = addDays(input.today, 1);
   const nextWeekStart = startOfWeek(tomorrowDate);
   const detailedDates = input.revision.tomorrow
     ? `${input.today} and ${tomorrowDate}`
     : input.today;
-  return [
-    ...formatPlanContext(input),
+  const context = formatPlanContext(input);
+  const text = [
+    ...context,
     "",
     ...formatPlanLevels(input),
     "",
@@ -430,22 +433,29 @@ function buildPlanUpdatePrompt(
     "",
     jsonTopLevelKeys(planUpdateTopLevelKeys(levels)),
   ].join("\n");
+  return { text, cachePrefixChars: context.join("\n").length };
 }
 
 export function buildDailyUpdateMessages(
   input: DailyUpdateInput,
 ): LlmMessage[] {
+  const prompt = buildDailyUpdatePrompt(input);
   return systemUserMessages(
     DAILY_UPDATE_SYSTEM_PROMPT,
-    buildDailyUpdatePrompt(input),
+    prompt.text,
+    prompt.cachePrefixChars,
   );
 }
 
-function buildDailyUpdatePrompt(input: DailyUpdateInput): string {
+function buildDailyUpdatePrompt(input: DailyUpdateInput): {
+  text: string;
+  cachePrefixChars: number;
+} {
   const weekStart = startOfWeek(input.today);
   const detailThrough = addDays(input.today, 1);
-  return [
-    ...formatPlanContext(input),
+  const context = formatPlanContext(input);
+  const text = [
+    ...context,
     "",
     ...formatPlanLevels(input),
     ...(input.todayPlan != null
@@ -461,20 +471,27 @@ function buildDailyUpdatePrompt(input: DailyUpdateInput): string {
       : "Create today's session and revise this week's remaining sessions.",
     jsonTopLevelKeys(["today", "tomorrow", "week", "diet", "bodyMetrics"]),
   ].join("\n");
+  return { text, cachePrefixChars: context.join("\n").length };
 }
 
 export function buildWeeklyUpdateMessages(
   input: WeeklyUpdateInput,
 ): LlmMessage[] {
+  const prompt = buildWeeklyUpdatePrompt(input);
   return systemUserMessages(
     WEEKLY_UPDATE_SYSTEM_PROMPT,
-    buildWeeklyUpdatePrompt(input),
+    prompt.text,
+    prompt.cachePrefixChars,
   );
 }
 
-function buildWeeklyUpdatePrompt(input: WeeklyUpdateInput): string {
-  return [
-    ...formatPlanContext(input),
+function buildWeeklyUpdatePrompt(input: WeeklyUpdateInput): {
+  text: string;
+  cachePrefixChars: number;
+} {
+  const context = formatPlanContext(input);
+  const text = [
+    ...context,
     `Week start date: ${input.weekStartDate}. ${weekDatesRangeRule(input.weekStartDate)}.`,
     "Create all seven days as short outlines; the following daily update will turn each day into a concrete workout when it arrives.",
     "",
@@ -483,4 +500,5 @@ function buildWeeklyUpdatePrompt(input: WeeklyUpdateInput): string {
     "Create the new week and revise this block. Name the block sub-goals the week advances, and keep the block's sub-goals consistent with its season summary.",
     jsonTopLevelKeys(["week", "block", "bodyMetrics"]),
   ].join("\n");
+  return { text, cachePrefixChars: context.join("\n").length };
 }

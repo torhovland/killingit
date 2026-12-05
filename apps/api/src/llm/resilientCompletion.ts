@@ -14,6 +14,7 @@ import {
   MAX_COMPLETION_TOKENS,
   RESCUE_COMPLETION_TOKENS,
 } from "./planBudget.js";
+import { promptMessagesForModel } from "./promptCaching.js";
 
 export interface CompletionCredentials {
   apiKey: string;
@@ -111,6 +112,9 @@ export async function completeWithFallbacks(
   const budget = options.budget ?? createCompletionBudget();
   const attempts = attemptLadder(options.maxTokens);
   const ofAttempts = Math.min(attempts.length, budget.attemptsRemaining);
+  // Apply the prompt's cache markers once, for a model that supports them. A
+  // model without support gets the same text as plain strings.
+  const providerMessages = promptMessagesForModel(messages, credentials.model);
 
   let lastError: unknown;
   for (const [index, attempt] of attempts.entries()) {
@@ -131,7 +135,7 @@ export async function completeWithFallbacks(
       return await provider.complete({
         apiKey: credentials.apiKey,
         model: credentials.model,
-        messages,
+        messages: providerMessages,
         temperature: options.temperature,
         maxTokens: attempt.maxTokens,
         reasoning: attempt.reasoning,

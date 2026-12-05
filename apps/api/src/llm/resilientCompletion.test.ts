@@ -6,6 +6,7 @@ import {
   LlmTokenLimitError,
   type LlmCompletionRequest,
   type LlmProvider,
+  type LlmProviderMessage,
 } from "./openrouter.js";
 import {
   completeWithFallbacks,
@@ -73,6 +74,65 @@ async function failureOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe("completeWithFallbacks", () => {
+  it("applies the prompt's cache markers for an Anthropic model", async () => {
+    const provider = new FakeProvider(["Plan."]);
+    const marked: LlmProviderMessage[] = [
+      { role: "system", content: "Rules.", cachePrefixChars: 6 },
+      {
+        role: "user",
+        content: "Context.\n\nRevise the week.",
+        cachePrefixChars: 8,
+      },
+    ];
+
+    await completeWithFallbacks(
+      provider,
+      { apiKey: "key", model: "anthropic/claude-sonnet-4.6" },
+      marked,
+      { maxTokens: 1024, temperature: 0.2 },
+    );
+
+    expect(provider.requests[0]?.messages[0]?.content).toEqual([
+      {
+        type: "text",
+        text: "Rules.",
+        cache_control: { type: "ephemeral" },
+      },
+    ]);
+    expect(provider.requests[0]?.messages[1]?.content).toEqual([
+      {
+        type: "text",
+        text: "Context.",
+        cache_control: { type: "ephemeral" },
+      },
+      { type: "text", text: "\n\nRevise the week." },
+    ]);
+  });
+
+  it("sends the prompt unchanged for a model without cache support", async () => {
+    const provider = new FakeProvider(["Plan."]);
+    const marked: LlmProviderMessage[] = [
+      { role: "system", content: "Rules.", cachePrefixChars: 6 },
+      {
+        role: "user",
+        content: "Context.\n\nRevise the week.",
+        cachePrefixChars: 8,
+      },
+    ];
+
+    await completeWithFallbacks(
+      provider,
+      { apiKey: "key", model: "openai/gpt-5" },
+      marked,
+      { maxTokens: 1024, temperature: 0.2 },
+    );
+
+    expect(provider.requests[0]?.messages).toEqual([
+      { role: "system", content: "Rules." },
+      { role: "user", content: "Context.\n\nRevise the week." },
+    ]);
+  });
+
   it("retries with reasoning disabled when the budget is exhausted", async () => {
     const provider = new FakeProvider([
       new LlmTokenLimitError("limit"),
