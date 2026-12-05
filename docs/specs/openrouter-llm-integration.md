@@ -37,9 +37,10 @@ coach analysis on the main page.
    `listModels`, `validateKey`, `complete`.
 4. **Prompt caching for the plan prompts.** The plan prompts mark the system
    message and the plan-context prefix as reusable, and the completion layer
-   sends the markers only to an Anthropic model, which OpenRouter serves with
-   explicit cache breakpoints. Other models receive the same prompt as plain
-   strings. See `docs/specs/prompt-caching.md` and ADR 0069.
+   sends the markers to an Anthropic model or an OpenAI GPT-5.6+ model, which
+   OpenRouter serves with explicit cache breakpoints. OpenAI also receives a
+   30-minute explicit TTL. Other models receive the same prompt as plain strings
+   and keep automatic caching. See `docs/specs/prompt-caching.md` and ADR 0069.
 5. **Coach analysis for activities**:
    - Sync the last 42 days of Garmin activities.
    - Analyse the latest activities (default 10, max 20), each with a prompt

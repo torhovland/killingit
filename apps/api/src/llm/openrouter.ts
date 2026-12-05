@@ -139,6 +139,16 @@ export interface LlmReasoning {
   exclude?: boolean;
 }
 
+/**
+ * OpenRouter's request-level explicit prompt-cache controls. OpenAI applies
+ * them only to GPT-5.6 and newer; a 30-minute TTL writes at the normal cache
+ * rate and a 12-hour TTL writes at a higher one.
+ */
+export interface LlmPromptCacheOptions {
+  mode: "explicit";
+  ttl?: "30m" | "12h" | undefined;
+}
+
 export interface LlmCompletionRequest {
   apiKey: string;
   model: string;
@@ -146,6 +156,8 @@ export interface LlmCompletionRequest {
   temperature: number;
   maxTokens: number;
   reasoning?: LlmReasoning | undefined;
+  /** Request-level explicit cache options, sent only to a supporting model. */
+  promptCacheOptions?: LlmPromptCacheOptions | undefined;
   /** The coaching task this prompt belongs to, recorded in the prompt log. */
   kind?: LlmPromptKind | undefined;
   /**
@@ -223,6 +235,9 @@ export function createOpenRouterProvider(
           temperature: input.temperature,
           max_tokens: input.maxTokens,
           reasoning: input.reasoning,
+          // Undefined is dropped by JSON.stringify, so a model without explicit
+          // cache support sends no cache field.
+          prompt_cache_options: input.promptCacheOptions,
         }),
         signal: requestSignal(input.signal, REQUEST_TIMEOUT_MS),
       },

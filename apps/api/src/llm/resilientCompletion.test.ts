@@ -109,6 +109,37 @@ describe("completeWithFallbacks", () => {
     ]);
   });
 
+  it("requests OpenAI's explicit 30-minute cache for a marked prompt", async () => {
+    const provider = new FakeProvider(["Plan."]);
+    const marked: LlmProviderMessage[] = [
+      { role: "system", content: "Rules.", cachePrefixChars: 6 },
+      {
+        role: "user",
+        content: "Context.\n\nRevise the week.",
+        cachePrefixChars: 8,
+      },
+    ];
+
+    await completeWithFallbacks(
+      provider,
+      { apiKey: "key", model: "openai/gpt-6.1-sol" },
+      marked,
+      { maxTokens: 1024, temperature: 0.2 },
+    );
+
+    expect(provider.requests[0]?.promptCacheOptions).toEqual({
+      mode: "explicit",
+      ttl: "30m",
+    });
+    expect(provider.requests[0]?.messages[0]?.content).toEqual([
+      {
+        type: "text",
+        text: "Rules.",
+        cache_control: { type: "ephemeral" },
+      },
+    ]);
+  });
+
   it("sends the prompt unchanged for a model without cache support", async () => {
     const provider = new FakeProvider(["Plan."]);
     const marked: LlmProviderMessage[] = [

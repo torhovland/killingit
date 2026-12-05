@@ -181,6 +181,59 @@ describe("complete", () => {
     });
   });
 
+  it("sends the request-level explicit cache options", async () => {
+    let body: unknown;
+    const provider = createOpenRouterProvider({
+      baseUrl: "https://example.test/api/v1",
+      fetchImpl: stubFetch((_url, init) => {
+        body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+        return Promise.resolve(
+          jsonResponse({
+            choices: [{ message: { content: "Plan ready." } }],
+          }),
+        );
+      }),
+    });
+
+    await provider.complete({
+      apiKey: "sk-or-v1-test",
+      model: "openai/gpt-6.1-sol",
+      messages: [{ role: "user", content: "analyse" }],
+      temperature: 0.3,
+      maxTokens: 500,
+      promptCacheOptions: { mode: "explicit", ttl: "30m" },
+    });
+
+    expect(body).toMatchObject({
+      prompt_cache_options: { mode: "explicit", ttl: "30m" },
+    });
+  });
+
+  it("omits the cache options when the request carries none", async () => {
+    let body: unknown;
+    const provider = createOpenRouterProvider({
+      baseUrl: "https://example.test/api/v1",
+      fetchImpl: stubFetch((_url, init) => {
+        body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+        return Promise.resolve(
+          jsonResponse({
+            choices: [{ message: { content: "Plan ready." } }],
+          }),
+        );
+      }),
+    });
+
+    await provider.complete({
+      apiKey: "sk-or-v1-test",
+      model: "openai/gpt-5",
+      messages: [{ role: "user", content: "analyse" }],
+      temperature: 0.3,
+      maxTokens: 500,
+    });
+
+    expect(body).not.toHaveProperty("prompt_cache_options");
+  });
+
   it("returns routing and usage details from completeDetailed", async () => {
     const provider = createOpenRouterProvider({
       baseUrl: "https://example.test/api/v1",
