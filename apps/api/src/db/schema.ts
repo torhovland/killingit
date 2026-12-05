@@ -195,6 +195,12 @@ export const athleteMetrics = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     metric: text("metric", { enum: ATHLETE_METRICS }).notNull(),
     source: text("source", { enum: METRIC_SOURCES }).notNull(),
+    /**
+     * The athlete-text entry that produced this value, such as
+     * `activity_comment:123`. Null for Garmin, coach, hand-entered and
+     * pre-provenance rows.
+     */
+    readingSource: text("reading_source"),
     date: text("date").notNull(),
     value: doublePrecision("value").notNull(),
     ...timestamps,
@@ -304,6 +310,8 @@ export const athleteThresholds = pgTable(
     unit: text("unit").notNull(),
     kind: text("kind", { enum: THRESHOLD_KINDS }).notNull(),
     source: text("source", { enum: METRIC_SOURCES }).notNull(),
+    /** The athlete-text entry that produced the value, when one did. */
+    readingSource: text("reading_source"),
     date: text("date").notNull(),
     value: doublePrecision("value").notNull(),
     ...timestamps,
@@ -755,6 +763,8 @@ export const athleteEvents = pgTable(
     title: text("title").notNull(),
     /** `race`, `event`, `trip`, or `goal`. */
     kind: text("kind", { enum: ATHLETE_EVENT_KINDS }).notNull(),
+    /** The athlete-text entry that produced the event, when one did. */
+    readingSource: text("reading_source"),
     ...timestamps,
   },
   (table) => [
@@ -776,6 +786,25 @@ export const athleteEvents = pgTable(
 
 export type AthleteEventRow = typeof athleteEvents.$inferSelect;
 export type NewAthleteEvent = typeof athleteEvents.$inferInsert;
+
+/**
+ * How far the athlete reading has consumed the athlete's own text. The
+ * watermark is separate from the plan's input timestamp so a skipped or failed
+ * reading is retried and the plan's acknowledgement is not mistaken for a read.
+ */
+export const athleteReadingState = pgTable("athlete_reading_state", {
+  userId: integer("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** The newest athlete-text timestamp a successful reading consumed. */
+  watermark: timestamp("watermark", { withTimezone: true }),
+  /** When a full-history reconciliation last completed. */
+  lastFullReadAt: timestamp("last_full_read_at", { withTimezone: true }),
+  ...timestamps,
+});
+
+export type AthleteReadingStateRow = typeof athleteReadingState.$inferSelect;
+export type NewAthleteReadingState = typeof athleteReadingState.$inferInsert;
 
 /**
  * An activity manually recorded by the athlete, e.g. a workout not captured by

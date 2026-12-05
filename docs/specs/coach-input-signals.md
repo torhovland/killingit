@@ -49,8 +49,9 @@ the two signals the later phases need in the same completion.
 - Persisting the signals on `coach_replies` or making a failed run retry a
   regeneration. The signals belong to the run that read the input; the next run
   still has the comment, the reply and the original analysis in its context.
-- Making `athlete_reading` incremental. It still sends the full athlete text
-  when it runs; see issue #688 and ADR 0067.
+- ~~Making `athlete_reading` incremental.~~ Implemented next in
+  `docs/specs/incremental-athlete-reading.md`, which sends only the unread text
+  and merges by provenance; see ADR 0068.
 - Changing the plan-change scope or when a plan completion runs.
 
 ## Behaviour
@@ -111,10 +112,10 @@ activity comment, manual activity, weekly note or review comment always runs the
 reading because an edit can remove a measurement or event the new text no
 longer states.
 
-A skipped reading no longer re-reads all history on the next input. If an
-earlier reading failed after the plan acknowledged that input, only a later run
-that actually reads (a flagged input, a profile change or a periodic full read)
-heals it. Issue #688 adds the watermark and retry that remove this gap.
+A skipped reading no longer re-reads all history on the next input. The
+incremental reading now keeps a watermark that advances only after a successful
+read, so a skipped or failed input stays unread and a later reading sends it as
+a cheap delta. See `docs/specs/incremental-athlete-reading.md`.
 
 ### Activity question
 

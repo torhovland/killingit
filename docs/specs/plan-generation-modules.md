@@ -57,9 +57,9 @@ covered all of them in one run.
     `loadPlanInputs`.
 14. `plans/generationContext.ts` — `loadPlanGenerationContext` keeps the
     required inputs and the fenced failure handling; `syncAthleteReadingIfChanged`
-    owns the athlete-reading decision and its post-reading fence;
-    `buildPlanContext` is the one mapping from the loaded and advisory inputs to
-    `PlanGenerationContext`.
+    owns the athlete-reading decision (the stored watermark, the reply signal and
+    the full-read interval) and its post-reading fence; `buildPlanContext` is the
+    one mapping from the loaded and advisory inputs to `PlanGenerationContext`.
 15. `plans/trigger.ts` keeps the background start, the heartbeat and a short
     `runPlanForUser`: load, fence, read the athlete's text, load the advisory
     inputs, wait for a newer analysis, and run generation. Both fences go

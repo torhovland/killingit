@@ -18,12 +18,15 @@ import {
  * One dated piece of athlete-authored text other than the profile: an activity
  * comment, a manual activity, a weekly note, a review comment, or an answer to a
  * coach question. `label` names where it came from so the coach can tell a
- * weigh-in in a comment apart from a race named in a weekly note.
+ * weigh-in in a comment apart from a race named in a weekly note. `source` is
+ * the stable id the coach copies onto every statement and event it returns.
  */
 export interface AthleteReadingEntry {
   date: string;
   label: string;
   text: string;
+  /** The stable entry id, such as `activity_comment:123`. */
+  source: string;
 }
 
 /** Everything the coach reads to find stated measurements, goals and events. */
@@ -37,13 +40,15 @@ export interface AthleteReadingSource {
   /** Today's date, so a relative date can be resolved. */
   today: string;
   /** Threshold measures already stored, so the coach can keep names consistent. */
-  knownThresholds?: readonly {
-    sport: string;
-    measure: string;
-    label: string;
-    unit: string;
-    kind: string;
-  }[];
+  knownThresholds?:
+    | readonly {
+        sport: string;
+        measure: string;
+        label: string;
+        unit: string;
+        kind: string;
+      }[]
+    | undefined;
 }
 
 const ATHLETE_READING_SYSTEM_PROMPT = promptSections(
@@ -62,9 +67,11 @@ const ATHLETE_READING_SYSTEM_PROMPT = promptSections(
   `Report events from today onward. Skip a date that has already passed. When an event spans several days, set "endDate" to its last day; for a one-day event set "endDate" to null. When the same event is mentioned more than once, report it once, using the newest date.`,
   `Set "kind" to "race" for a competition, "event" for another dated commitment such as a group ride, sportive, or appointment, "trip" for travel that changes when the athlete can train, and "goal" for a dated target that is not a competition.`,
   `"title" is a short name the athlete would recognise, such as "Oslo Marathon" or "Gran Canaria training camp". Do not quote a whole sentence.`,
+  `Every statement and every event must copy the "source" id shown beside the text it comes from, such as "activity_comment:123" or "profile", into its own "source" field. Never invent an id and never show an id to the athlete; the app uses it to replace only the values that entry produced.`,
   jsonShape(`{ "statements": [ { "date": "YYYY-MM-DD", "weightKg": 0, "bodyFatPercent": 0,
+  "source": "activity_comment:123",
   "thresholds": [ { "sport": "cycling", "measure": "ftp", "label": "FTP", "unit": "W", "kind": "power", "value": 0 } ] } ],
-  "events": [ { "startDate": "YYYY-MM-DD", "endDate": null, "title": "string", "kind": "race | event | trip | goal" } ],
+  "events": [ { "startDate": "YYYY-MM-DD", "endDate": null, "title": "string", "kind": "race | event | trip | goal", "source": "weekly_note:2026-10-27" } ],
   ${COACH_RESPONSE_NOTES_CONTRACT}
 }`),
   COACH_RESPONSE_NOTES_RULES,
@@ -106,9 +113,10 @@ function buildAthleteReadingPrompt(source: AthleteReadingSource): string {
   if (source.entries.length > 0) {
     lines.push(
       "",
-      "Other athlete statements (newest first):",
+      "Other athlete statements (newest first; the bracketed id is the source you copy onto each value):",
       ...source.entries.map(
-        (entry) => `- ${entry.date} (${entry.label}): ${entry.text.trim()}`,
+        (entry) =>
+          `- ${entry.date} (${entry.label}) [source: ${entry.source}]: ${entry.text.trim()}`,
       ),
     );
   } else {
@@ -120,6 +128,7 @@ function buildAthleteReadingPrompt(source: AthleteReadingSource): string {
 
   lines.push(
     "",
+    `Use "profile" as the source for a value stated in the profile.`,
     "Report every threshold measure, body weight, and body-fat percentage the athlete states above, each dated by the text it comes from. When a threshold's sport is not stated, return it with a null sport. Also report every dated goal or event the athlete states, dated by the text it comes from and resolved against the date beside it. Report nothing without a date, and nothing that has already passed.",
     RETURN_JSON_FROM_SYSTEM_PROMPT,
   );

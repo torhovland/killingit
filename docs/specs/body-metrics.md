@@ -115,15 +115,17 @@ coach FTP point after D is deleted; athlete measurements are never deleted.
 Body weight and body fat are never pattern-matched out of the athlete's text.
 The coach reads them from the athlete's own words:
 
-- A dedicated call (`kind: athlete_reading`) sends the profile and every dated
-  piece of athlete text — comments, manual activities, weekly notes, and review
-  comments — and returns one dated statement per page of text with
-  `ftpWatts`, `weightKg`, and `bodyFatPercent` (null when not stated), together
-  with the athlete's dated goals and events. It runs before a plan generation
-  that has new athlete text, which the app only starts when a level is missing
-  or an input changed. The reply that read the new text can skip it when it says
-  the text states no measurement or dated event; a changed profile answer or an
-  edit always runs it. See `docs/specs/coach-input-signals.md`.
+- A dedicated call (`kind: athlete_reading`) sends the profile and the athlete
+  text whose timestamp is newer than the stored reading watermark — comments,
+  manual activities, weekly notes, and review comments — and returns one dated
+  statement per page of text with `ftpWatts`, `weightKg`, and `bodyFatPercent`
+  (null when not stated), together with the athlete's dated goals and events.
+  A first read, a plan rebuild and a weekly reconciliation send the whole
+  history. It runs before a plan generation that has unread athlete text. The
+  reply that read the new text can skip it when it says the text states no
+  measurement or dated event; a changed profile answer or an edit always runs
+  it. See `docs/specs/coach-input-signals.md` and
+  `docs/specs/incremental-athlete-reading.md`.
 - The coach reports only numbers the athlete states about themselves; a goal
   ("down to 15 %") is not a measurement. Weight is kilograms (pounds are
   converted) and body fat is a percentage of body weight (a fraction such as
@@ -134,14 +136,18 @@ The coach reads them from the athlete's own words:
 - These statements are the athlete's own words, so they are stored as `user`
   points. A `user` value replaces a Garmin measurement on the same day, and a
   coach estimate never replaces either.
-- A successful read reports everything the athlete has ever stated, so it
-  replaces the `user` points of every metric it reported. A value the athlete
-  edits out of a comment therefore disappears, and a reading produced by an
-  older implementation does not linger. Garmin measurements, coach estimates,
-  and any metric the read says nothing about are left alone. The replacement
-  runs in one transaction and writes each table with one batched insert, so a
-  failed or interrupted write keeps the previous points and concurrent readers
-  never observe an empty series between the delete and the insert.
+- A successful reading is authoritative for the text it read. A delta read
+  replaces only the `user` points produced by the entries it re-read (tracked by
+  their `reading_source`), plus any point whose source entry no longer exists;
+  a full read replaces the `user` points of every metric it reports. So a value
+  the athlete edits out of a comment disappears, an edited comment's earlier
+  value is replaced, and an untouched earlier comment keeps its points. Garmin
+  measurements, coach estimates and any metric the read says nothing about are
+  left alone; on a measure and day it reports, the read's value wins, including
+  over a hand-entered value, as before. The replacement runs in one transaction and
+  writes each table with one batched insert, so a failed or interrupted write
+  keeps the previous points and concurrent readers never observe an empty series
+  between the delete and the insert.
 - A plan response additionally carries a `bodyMetrics` array of
   `{ date, weightKg, bodyFatPercent }` points and an activity analysis carries
   `weightKg` and `bodyFatPercent`, so the coach can still report a value it

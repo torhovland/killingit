@@ -4,6 +4,7 @@ import type {
   loadUserActivityTrainingLoads,
 } from "./coaching/feed/presenter.js";
 import type { syncAthleteReading } from "./coaching/athleteReading.js";
+import type { AthleteReadingStore } from "./coaching/athleteReadingState.js";
 import type {
   deleteImportedActivity,
   deleteManualActivity,
@@ -126,6 +127,8 @@ export interface AppDependencies {
   recordUserBodyMetrics?: typeof recordUserBodyMetrics | undefined;
   /** Injectable for route tests; defaults to the coach reading the text. */
   syncAthleteReading?: typeof syncAthleteReading | undefined;
+  /** Reading watermark, injectable for tests; defaults to the stored row. */
+  athleteReadingState?: AthleteReadingStore | undefined;
   /** Stored dated goals and events, injectable for DB-free route tests. */
   loadEvents?: typeof loadAthleteEvents | undefined;
   /** Stored weekly plan totals, injectable for DB-free route tests. */
@@ -270,6 +273,7 @@ export function planTriggerDependencies(
     loadBodyHistory: deps.loadBodyHistory,
     loadDailyHealth: deps.loadDailyHealth,
     syncAthleteReading: deps.syncAthleteReading,
+    athleteReadingState: deps.athleteReadingState,
     loadEvents: deps.loadEvents,
     loadDiet: deps.loadDiet,
     loadDayCalories: deps.loadDayCalories,

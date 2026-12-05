@@ -363,4 +363,161 @@ describe("metrics stores", () => {
       ["2026-01-20", 248],
     ]);
   });
+
+  it("replaces only the re-read source's values in a delta", async () => {
+    const user = await dbUserStore.ensureUser("auth0|reading-delta");
+    const full = {
+      origins: ["activity_comment:1", "activity_comment:2"],
+      knownSources: ["activity_comment:1", "activity_comment:2", "profile"],
+      full: true,
+    };
+    const delta = {
+      origins: ["activity_comment:1"],
+      knownSources: ["activity_comment:1", "activity_comment:2", "profile"],
+      full: false,
+    };
+
+    await recordAthleteMetricStatements(
+      user.id,
+      [
+        {
+          date: "2026-01-05",
+          weightKg: 81,
+          bodyFatPercent: null,
+          thresholds: [{ ...FTP, value: 250 }],
+          source: "activity_comment:1",
+        },
+        {
+          date: "2026-01-06",
+          weightKg: 82,
+          bodyFatPercent: null,
+          thresholds: [],
+          source: "activity_comment:2",
+        },
+      ],
+      THROUGH_DATE,
+      full,
+    );
+
+    // Edit the first comment: only its own day changes, including the FTP.
+    await recordAthleteMetricStatements(
+      user.id,
+      [
+        {
+          date: "2026-01-05",
+          weightKg: 80,
+          bodyFatPercent: null,
+          thresholds: [{ ...FTP, value: 260 }],
+          source: "activity_comment:1",
+        },
+      ],
+      THROUGH_DATE,
+      delta,
+    );
+    expect(await loadMetricPoints(user.id, "weight")).toEqual([
+      { date: "2026-01-05", value: 80, source: "user" },
+      { date: "2026-01-06", value: 82, source: "user" },
+    ]);
+    expect(await thresholdPointsOf(user.id)).toEqual([
+      { ...FTP, date: "2026-01-05", value: 260, source: "user" },
+    ]);
+
+    // Edit the weight out of the same comment: the stored value goes.
+    await recordAthleteMetricStatements(
+      user.id,
+      [
+        {
+          date: "2026-01-05",
+          weightKg: null,
+          bodyFatPercent: null,
+          thresholds: [],
+          source: "activity_comment:1",
+        },
+      ],
+      THROUGH_DATE,
+      delta,
+    );
+    expect(await loadMetricPoints(user.id, "weight")).toEqual([
+      { date: "2026-01-06", value: 82, source: "user" },
+    ]);
+    expect(await thresholdPointsOf(user.id)).toEqual([]);
+  });
+
+  it("sweeps the values of a source entry that no longer exists", async () => {
+    const user = await dbUserStore.ensureUser("auth0|reading-orphan");
+    await recordAthleteMetricStatements(
+      user.id,
+      [
+        {
+          date: "2026-01-05",
+          weightKg: 81,
+          bodyFatPercent: null,
+          thresholds: [],
+          source: "activity_comment:1",
+        },
+        {
+          date: "2026-01-06",
+          weightKg: 82,
+          bodyFatPercent: null,
+          thresholds: [],
+          source: "activity_comment:2",
+        },
+      ],
+      THROUGH_DATE,
+      {
+        origins: ["activity_comment:1", "activity_comment:2"],
+        knownSources: ["activity_comment:1", "activity_comment:2", "profile"],
+        full: true,
+      },
+    );
+
+    // The first comment was deleted; only the second still exists.
+    await recordAthleteMetricStatements(user.id, [], THROUGH_DATE, {
+      origins: ["profile"],
+      knownSources: ["profile", "activity_comment:2"],
+      full: false,
+    });
+
+    expect(await loadMetricPoints(user.id, "weight")).toEqual([
+      { date: "2026-01-06", value: 82, source: "user" },
+    ]);
+  });
+
+  it("replaces a hand-entered value only on the day the reading reports", async () => {
+    const user = await dbUserStore.ensureUser("auth0|reading-hand-entered");
+    await recordUserBodyMetrics(user.id, {
+      date: "2026-02-01",
+      weightKg: 79.4,
+    });
+    await recordUserBodyMetrics(user.id, {
+      date: "2026-02-02",
+      weightKg: 79.2,
+    });
+
+    await recordAthleteMetricStatements(
+      user.id,
+      [
+        {
+          date: "2026-02-01",
+          weightKg: 80,
+          bodyFatPercent: null,
+          thresholds: [],
+          source: "activity_comment:1",
+        },
+      ],
+      THROUGH_DATE,
+      {
+        origins: ["activity_comment:1"],
+        knownSources: ["activity_comment:1", "profile"],
+        full: true,
+      },
+    );
+
+    // The read states a weight for 1 February, so it wins that day; the value
+    // it says nothing about keeps the athlete's own entry.
+    expect(await loadMetricPoints(user.id, "weight")).toEqual([
+      { date: "2026-02-01", value: 80, source: "user" },
+      { date: "2026-02-02", value: 79.2, source: "user" },
+    ]);
+  });
 });
