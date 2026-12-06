@@ -10,18 +10,30 @@ const UNSENT_STATEMENT_ERRORS = [
   "Socket is closed",
   "Authentication timed out",
   "Connection terminated due to connection timeout",
+  "timeout exceeded when trying to connect",
   "ECONNREFUSED",
   "ENOTFOUND",
   "EHOSTUNREACH",
   "ETIMEDOUT",
 ];
 
-/** True when a failed connection never carried its statement to the server. */
+/**
+ * True when a failed connection never carried its statement to the server.
+ * Drizzle wraps the driver's error in a `Failed query` error, so the cause
+ * chain is checked too; without it no failure through Drizzle is ever retried.
+ */
 function statementWasNotSent(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
+  const seen = new Set<Error>();
+  let current: unknown = error;
+  while (current instanceof Error && !seen.has(current)) {
+    seen.add(current);
+    const message = current.message;
+    if (UNSENT_STATEMENT_ERRORS.some((text) => message.includes(text))) {
+      return true;
+    }
+    current = current.cause;
   }
-  return UNSENT_STATEMENT_ERRORS.some((text) => error.message.includes(text));
+  return false;
 }
 
 /**
