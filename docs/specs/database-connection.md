@@ -2,6 +2,9 @@
 
 - **Status:** Accepted (implemented)
 - **Date:** 2026-11-15
+- **Updated:** 2026-12-06 — the retry follows the error's `cause` chain, because
+  Drizzle wraps the driver's failure in a `Failed query` error; without that the
+  one-shot retry never ran for a query through the ORM.
 - **Related:** `docs/adrs/0001-hosting-cloud-run-neon-cloudflare.md`,
   `docs/specs/deploy-workflow.md`, `docs/specs/api-server-entry.md`,
   `docs/specs/database-integration-tests.md`,
@@ -60,11 +63,13 @@ server must not fail the caller when a fresh connection would succeed.
   `NODE_ENV`.
 - The configured value is trimmed; a blank value counts as missing.
 - The pool error listener is added before the pool can connect.
-- Only a failure raised before the statement was sent is retried: a closed
-  socket, an authentication timeout, a connection timeout, or a refused,
-  unresolvable or unreachable host. `Connection terminated unexpectedly` is
-  deliberately not retried, because the server may already have applied the
-  statement and a retry could duplicate a write.
+- A connection timeout (`timeout exceeded when trying to connect`) is retried.
+  So is a closed socket, an authentication timeout, or a refused, unresolvable
+  or unreachable host. The check reads the error's `cause` chain as well as its
+  message, because Drizzle wraps the driver's error in a `Failed query` error.
+  `Connection terminated unexpectedly` is deliberately not retried, because the
+  server may already have applied the statement and a retry could duplicate a
+  write.
 - The retry happens at most once per query, outside transactions: a transaction
   holds one checked-out client and fails as a whole.
 
@@ -86,7 +91,8 @@ error no longer terminating the process.
    and loopback or already-qualified strings are left untouched.
 4. A `Pool` built by `createDatabasePool` logs an emitted `error` under the
    `[db]` prefix and does not throw.
-5. A query that fails with a closed socket is attempted twice; one that fails
-   with `Connection terminated unexpectedly` is attempted once.
+5. A query that fails with a closed socket or a connection timeout is attempted
+   twice, including when Drizzle wraps that failure in a `Failed query` error;
+   one that fails with `Connection terminated unexpectedly` is attempted once.
 6. Typecheck, lint, format, unit tests, the unused-export check and the
    database-backed integration tests pass.
