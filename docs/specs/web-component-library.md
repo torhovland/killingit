@@ -76,10 +76,12 @@ The primitives live in `apps/web/src/components/`:
 - `CoachAvatar` — the coach's illustrated avatar: a decorative inline SVG head
   wearing a slightly rotated cap, drawn with the palette utilities and hidden
   from assistive technology. No image asset or hard-coded colour is used.
-- `CoachQuote` — one plan rationale as a spoken quote: the avatar beside a
-  left-accented `<blockquote>`, with a visually hidden `<figcaption>` naming the
-  coach and the text formatted through `FormattedText`. The season, block, week
-  and day sections render their rationale through it instead of a "Coach's
+- `CoachQuote` — one plan rationale as a spoken quote: the quote mark floated
+  into the top-left corner and the avatar floated into the top-right corner, so
+  the `<blockquote>` wraps beside them and then uses the full width below. The
+  text is formatted through `FormattedText`'s normal-flow layout, and a
+  visually hidden `<figcaption>` names the coach. The season, block, week and
+  day sections render their rationale through it instead of a "Coach's
   rationale" heading; see `docs/specs/coach-rationale-quotes.md`.
 - `cn` — `clsx` plus `tailwind-merge`, so a caller's `className` overrides a
   primitive's default instead of duplicating it.

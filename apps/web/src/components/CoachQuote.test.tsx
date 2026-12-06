@@ -24,13 +24,15 @@ describe("CoachQuote", () => {
     expect(html).not.toContain("Coach's rationale");
   });
 
-  it("uses the responsive quote grid and keeps the caller's layout class", () => {
+  it("floats the mark and portrait so the quote wraps around them", () => {
     const html = renderToStaticMarkup(
       <CoachQuote text="Steady aerobic work." className="mt-3" />,
     );
 
-    expect(html).toContain("grid-cols-[22px_minmax(0,1fr)_44px]");
-    expect(html).toContain("min-[520px]:grid-cols-[30px_minmax(0,1fr)_56px]");
+    expect(html).toContain("float-left");
+    expect(html).toContain("float-right");
+    expect(html).toContain("space-y-2");
+    expect(html).not.toContain("grid-cols-");
     expect(html).toContain("mt-3");
   });
 });

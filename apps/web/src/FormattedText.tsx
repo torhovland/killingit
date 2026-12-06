@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { cn } from "./components/cn";
 
 type TextBlock =
   | { kind: "paragraph"; text: string }
@@ -18,11 +19,17 @@ export function FormattedText({
   text,
   className,
   testId,
+  flow = false,
 }: {
   text: string;
   className?: string;
   /** Test id for the wrapper, so callers keep their existing hooks. */
   testId?: string;
+  /**
+   * Lay the blocks out in normal flow instead of a flex column, so text can
+   * wrap around a neighbouring float. The blocks keep the same spacing.
+   */
+  flow?: boolean;
 }) {
   const blocks = parseTextBlocks(text);
   if (blocks.length === 0) {
@@ -30,9 +37,7 @@ export function FormattedText({
   }
   return (
     <div
-      className={
-        className ? `flex flex-col gap-2 ${className}` : "flex flex-col gap-2"
-      }
+      className={cn(flow ? "space-y-2" : "flex flex-col gap-2", className)}
       data-testid={testId}
     >
       {blocks.map((block, index) => {

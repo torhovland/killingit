@@ -113,4 +113,14 @@ describe("FormattedText", () => {
     expect(html).toContain('data-testid="analysis"');
     expect(html).toContain("text-muted-foreground");
   });
+
+  it("lays the blocks out in normal flow when asked to wrap text", () => {
+    const html = renderToStaticMarkup(
+      <FormattedText text={"First.\n\nSecond."} flow className="text-sm" />,
+    );
+
+    expect(html).toContain("space-y-2");
+    expect(html).not.toContain("flex");
+    expect(html).toContain("text-sm");
+  });
 });
