@@ -32,6 +32,7 @@ function storedModel(
 const identity = {
   name: "DeepSeek Flash",
   aliasTargetSlug: null,
+  contextLength: null,
   retired: false,
   promptPricePerMillion: 0.1,
   completionPricePerMillion: 0.2,
@@ -110,6 +111,22 @@ describe("catalogUpdateFor", () => {
     });
   });
 
+  it("refreshes the context window from the provider", () => {
+    expect(
+      catalogUpdateFor(
+        storedModel(),
+        catalogModel({ contextLength: 200_000 }),
+        "A+",
+        0.015,
+      ),
+    ).toEqual({
+      action: "update",
+      values: { ...identity, contextLength: 200_000 },
+      rescored: false,
+      reassigned: false,
+    });
+  });
+
   it("does not treat the first price observation as a change", () => {
     expect(
       catalogUpdateFor(
@@ -150,6 +167,7 @@ describe("catalogUpdateFor", () => {
       values: {
         name: "DeepSeek Flash (latest)",
         aliasTargetSlug: "deepseek/deepseek-v4.1-flash-1101",
+        contextLength: null,
         retired: false,
         promptPricePerMillion: 0.5,
         completionPricePerMillion: 2,

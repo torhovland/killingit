@@ -38,6 +38,8 @@ const summary: LlmCallSummary = {
   kind: "season_plan",
   provider: "openrouter",
   model: "openrouter/model",
+  contextLength: 200_000,
+  totalTokens: 120,
   durationMs: 1200,
   failed: false,
   pending: false,
@@ -142,6 +144,30 @@ describe("AdminLlmCallsSection", () => {
     expect(row.textContent).toContain("openrouter/model");
     expect(row.textContent).toContain("auth|admin");
     expect(row.textContent).toContain("1200 ms");
+  });
+
+  it("shows how much of the model's context window a call used", async () => {
+    stubApi([summary]);
+    renderSection();
+
+    const row = await screen.findByRole("button", {
+      name: /openrouter\/model/,
+    });
+
+    expect(within(row).getByTestId("llm-call-context").textContent).toBe(
+      "120 / 200k tokens (<1%)",
+    );
+  });
+
+  it("omits the context label when the window is unknown", async () => {
+    stubApi([{ ...summary, contextLength: null }]);
+    renderSection();
+
+    const row = await screen.findByRole("button", {
+      name: /openrouter\/model/,
+    });
+
+    expect(within(row).queryByTestId("llm-call-context")).toBeNull();
   });
 
   it("formats both the list and the detail time in the account's zone", async () => {
@@ -249,6 +275,21 @@ describe("AdminLlmCallsSection", () => {
     expect(card.textContent).toContain("Here is the plan.");
     expect(card.textContent).toContain("Request metadata");
     expect(card.textContent).toContain("Prompt tokens");
+    expect(card.textContent).toContain("Context used");
+    expect(card.textContent).toContain("120 / 200k tokens (<1%)");
+  });
+
+  it("omits context usage from the detail when the window is unknown", async () => {
+    stubApi([{ ...summary, contextLength: null }], {
+      12: { ...detail, contextLength: null },
+    });
+    renderSection();
+
+    await selectCall(/openrouter\/model/);
+    const card = await screen.findByTestId("llm-call-detail");
+
+    expect(card.textContent).toContain("Total tokens");
+    expect(card.textContent).not.toContain("Context used");
   });
 
   it("shows cached and reasoning token details when recorded", async () => {

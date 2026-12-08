@@ -4,6 +4,7 @@ import { cn } from "../components/cn";
 import { formatDateTime } from "../timeZone";
 import { useTimeZone } from "../TimeZoneContext";
 import { CallBadges, CallStatus } from "./LlmCallBadges";
+import { contextUsageLabel } from "./llmContextUsage";
 
 /**
  * The list column of the prompt log: its loading and empty states, and one
@@ -38,6 +39,10 @@ export function LlmCallList({
         <ul className="max-h-[60vh] divide-y overflow-y-auto rounded border bg-card lg:max-h-[70vh]">
           {calls.map((call) => {
             const isSelected = call.id === selectedId;
+            const contextUsage = contextUsageLabel(
+              call.contextLength,
+              call.totalTokens,
+            );
             return (
               <li key={call.id}>
                 <Button
@@ -71,6 +76,9 @@ export function LlmCallList({
                       {call.userLabel}
                     </span>
                     {!call.pending && <span>{call.durationMs} ms</span>}
+                    {contextUsage !== null && (
+                      <span data-testid="llm-call-context">{contextUsage}</span>
+                    )}
                     {call.ofAttempts !== null &&
                       call.attempt !== null &&
                       call.ofAttempts > 1 && (

@@ -9,10 +9,15 @@ import { formatCostUsd } from "../costs/costChart";
 import { formatDateTime } from "../timeZone";
 import { useTimeZone } from "../TimeZoneContext";
 import { CallBadges, CallStatus } from "./LlmCallBadges";
+import { contextUsageLabel } from "./llmContextUsage";
 
 /** The full prompt, response, and metadata for one logged call. */
 export function LlmCallDetail({ call }: { call: LlmCallDetailData }) {
   const timeZone = useTimeZone();
+  const contextUsage = contextUsageLabel(
+    call.contextLength,
+    call.usage?.totalTokens ?? null,
+  );
   return (
     <Card
       as="article"
@@ -64,6 +69,9 @@ export function LlmCallDetail({ call }: { call: LlmCallDetailData }) {
           value={call.usage?.completionTokens ?? "—"}
         />
         <Metadata label="Total tokens" value={call.usage?.totalTokens ?? "—"} />
+        {contextUsage !== null && (
+          <Metadata label="Context used" value={contextUsage} />
+        )}
         {call.usage?.cachedTokens != null && (
           <Metadata label="Cached tokens" value={call.usage.cachedTokens} />
         )}

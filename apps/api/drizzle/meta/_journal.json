@@ -463,6 +463,13 @@
       "when": 1796156347217,
       "tag": "0065_eminent_vampiro",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796767242741,
+      "tag": "0066_cynical_nova",
+      "breakpoints": true
     }
   ]
 }

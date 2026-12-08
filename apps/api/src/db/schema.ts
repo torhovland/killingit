@@ -403,6 +403,8 @@ export const llmModels = pgTable(
     name: text("name").notNull(),
     /** For alias ids, the concrete model the alias currently resolves to. */
     aliasTargetSlug: text("alias_target_slug"),
+    /** The provider's total input and output window, in tokens. */
+    contextLength: integer("context_length"),
     retired: boolean("retired").notNull().default(false),
     discouraged: boolean("discouraged").notNull().default(false),
     ability: text("ability", { enum: LLM_MODEL_GRADES }).notNull().default("?"),
@@ -471,6 +473,8 @@ export const llmCalls = pgTable(
     kind: text("kind").$type<LlmPromptKind>().notNull(),
     provider: text("provider").notNull(),
     model: text("model").notNull(),
+    /** The requested model's context window when the call was logged. */
+    contextLength: integer("context_length"),
     /** The exact messages sent, including a repair turn's prior response. */
     messages: jsonb("messages").$type<LlmCallMessage[]>().notNull(),
     response: text("response"),

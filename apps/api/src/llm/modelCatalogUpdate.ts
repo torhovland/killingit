@@ -13,6 +13,7 @@ export interface CatalogPriorModel {
 interface CatalogIdentity {
   name: string;
   aliasTargetSlug: string | null;
+  contextLength: number | null;
   retired: false;
   promptPricePerMillion: number | null;
   completionPricePerMillion: number | null;
@@ -103,6 +104,7 @@ export function catalogUpdateFor(
   const identity = {
     name: model.name,
     aliasTargetSlug: model.aliasTargetSlug,
+    contextLength: model.contextLength,
     retired: false as const,
     promptPricePerMillion: model.promptPricePerMillion,
     completionPricePerMillion: model.completionPricePerMillion,
