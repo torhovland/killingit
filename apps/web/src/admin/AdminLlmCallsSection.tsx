@@ -81,8 +81,9 @@ function LlmCallsView({
         </Button>
       </div>
       <p className="text-base text-muted-foreground">
-        Every prompt sent to the coach, with its response and request metadata.
-        Showing the newest {PAGE_SIZE} calls; select one to read it in full.
+        Every prompt sent to the coach, with its response, request metadata, and
+        how much of the model's context window it used. The list shows the
+        newest {PAGE_SIZE} calls; select one to read it in full.
       </p>
 
       {error && (

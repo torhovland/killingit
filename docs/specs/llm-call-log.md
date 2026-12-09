@@ -103,12 +103,14 @@ retry, plan-failure, and in-flight markers and shows the plan error.
 
 ### Storage
 
-`llm_calls` holds the account, prompt kind, provider, requested model, messages
+`llm_calls` holds the account, prompt kind, provider, requested model, the
+model's context window at the time of the call (`context_length`), messages
 (jsonb), response, error, usage, metadata (jsonb), duration, creation time, and
 the time the provider settled (`completed_at`). `completed_at` is null while the
 call is in flight and when the process stopped before settling it. Rows are
 deleted with the account (`on delete cascade`). Prompt text can contain health
-and training details, so the table is read only through admin routes.
+and training details, so the table is read only through admin routes. See
+`docs/specs/llm-context-usage.md` for the window snapshot.
 
 The metadata column is typed by `LlmCallMetadata` in `packages/shared`, which
 names every key a caller writes (request settings, retry and repair markers,
@@ -163,8 +165,9 @@ production database read-only by default.
 ### UI
 
 The Admin settings page gains an "LLM prompts" section. Each row is a button
-showing the prompt type, model, datetime, user auth subject, duration, and
-succeeded/failed status. Selecting a row fetches the full call and shows the
+showing the prompt type, model, datetime, user auth subject, duration,
+succeeded/failed status, and, when both are known, the call's token use against
+the model's context window. Selecting a row fetches the full call and shows the
 metadata, token usage (with the reported cost when available), each message by
 role, and the response or error. The detail view adds the cached, cache-write
 and reasoning counts when the row recorded them, and omits each line when it is
@@ -209,4 +212,6 @@ questions and the prompt log.
   for a selected call.
 - The list identifies a JSON repair or fallback retry, and a prompt from a plan
   run that failed, without opening the row.
+- A settled call shows its token use against the model's logged context window
+  when both are known, and a row without them renders unchanged.
 - A logging failure does not fail the coaching request.

@@ -9,7 +9,7 @@ import type {
 } from "@killingit/shared";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { llmCalls, users } from "../db/schema.js";
+import { llmCalls, llmModels, users } from "../db/schema.js";
 
 /** One completion attempt when it starts, before the provider settles. */
 export interface NewLlmCall {
@@ -79,6 +79,12 @@ async function startLlmCall(call: NewLlmCall): Promise<number> {
       kind: call.kind,
       provider: call.provider,
       model: call.model,
+      // Snapshot the window with the same write. The catalog is the source for
+      // new calls, while the row keeps the value it was logged with.
+      contextLength: sql<number | null>`(
+        select ${llmModels.contextLength} from ${llmModels}
+        where ${llmModels.id} = ${call.model}
+      )`,
       messages: call.messages,
       response: null,
       error: null,
@@ -163,6 +169,8 @@ export async function listLlmCalls(
       kind: llmCalls.kind,
       provider: llmCalls.provider,
       model: llmCalls.model,
+      contextLength: llmCalls.contextLength,
+      usage: llmCalls.usage,
       durationMs: llmCalls.durationMs,
       error: llmCalls.error,
       completedAt: llmCalls.completedAt,
@@ -174,16 +182,19 @@ export async function listLlmCalls(
     .limit(limit)
     .offset(offset);
 
-  return rows.map(({ error, completedAt, metadata, createdAt, ...row }) => ({
-    ...row,
-    createdAt: createdAt.toISOString(),
-    failed: error !== null,
-    pending: completedAt === null,
-    repair: metadata.repair === true,
-    attempt: positiveInteger(metadata.attempt),
-    ofAttempts: positiveInteger(metadata.ofAttempts),
-    planFailed: metadata.planFailed === true,
-  }));
+  return rows.map(
+    ({ error, completedAt, metadata, usage, createdAt, ...row }) => ({
+      ...row,
+      createdAt: createdAt.toISOString(),
+      totalTokens: usage?.totalTokens ?? null,
+      failed: error !== null,
+      pending: completedAt === null,
+      repair: metadata.repair === true,
+      attempt: positiveInteger(metadata.attempt),
+      ofAttempts: positiveInteger(metadata.ofAttempts),
+      planFailed: metadata.planFailed === true,
+    }),
+  );
 }
 
 /** Recent non-null model remarks, newest first. */
@@ -266,6 +277,7 @@ export async function getLlmCall(id: number): Promise<LlmCallDetail | null> {
       kind: llmCalls.kind,
       provider: llmCalls.provider,
       model: llmCalls.model,
+      contextLength: llmCalls.contextLength,
       messages: llmCalls.messages,
       response: llmCalls.response,
       error: llmCalls.error,
@@ -286,6 +298,7 @@ export async function getLlmCall(id: number): Promise<LlmCallDetail | null> {
   return {
     ...call,
     createdAt: call.createdAt.toISOString(),
+    totalTokens: call.usage?.totalTokens ?? null,
     failed: call.error !== null,
     pending: completedAt === null,
     repair: call.metadata.repair === true,

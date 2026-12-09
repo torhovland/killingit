@@ -18,6 +18,8 @@ for day-to-day prompts, and keep the catalog current without blocking a visit.
 `llm_models` stores one row per OpenRouter model:
 
 - `id`, `name`
+- `context_length`, refreshed with the model list so the prompt log can snapshot
+  each call's window
 - `retired`, `discouraged`
 - `ability`, `speed`, `cost`
 - `prompt_price_per_million`, `completion_price_per_million`, refreshed with
@@ -98,7 +100,8 @@ On every signed-in page visit the web app calls
 when the last check is more than 24 hours old, then fetches OpenRouter's model
 list in the background.
 
-- Existing models get their name, list price and `last_seen_at` refreshed.
+- Existing models get their name, list price, context length and `last_seen_at`
+  refreshed.
 - The prompt and completion prices are stored in USD per million tokens on
   every refresh, so the Settings data and price grades use current list prices.
 - If a graded model's prompt or completion price changes, its cost grade is

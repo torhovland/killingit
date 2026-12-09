@@ -219,6 +219,10 @@ const llmCallSummarySchema = z.object({
   kind: llmPromptKindSchema,
   provider: z.string(),
   model: z.string(),
+  /** The model's context window when the call was logged, when known. */
+  contextLength: z.number().int().nullable().default(null),
+  /** Total tokens the provider reported for the call, when it settled. */
+  totalTokens: z.number().int().nonnegative().nullable().default(null),
   durationMs: z.number().int().nonnegative(),
   failed: z.boolean(),
   /**

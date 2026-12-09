@@ -26,6 +26,8 @@ const summary: LlmCallSummary = {
   kind: "season_plan",
   provider: "openrouter",
   model: "openrouter/model",
+  contextLength: 200_000,
+  totalTokens: 120,
   durationMs: 1200,
   failed: false,
   pending: false,
