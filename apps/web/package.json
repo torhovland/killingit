@@ -12,10 +12,10 @@
     "test": "bun test src pwa notices"
   },
   "dependencies": {
-    "@auth0/auth0-react": "^2.31.0",
+    "@auth0/auth0-react": "^2.32.0",
     "@killingit/shared": "workspace:*",
-    "@sentry/react": "^11.24.0",
-    "@sentry/vite-plugin": "^11.24.0",
+    "@sentry/react": "^11.28.0",
+    "@sentry/vite-plugin": "^11.28.0",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -25,13 +25,13 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.14",
-    "@types/react": "^19.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }
