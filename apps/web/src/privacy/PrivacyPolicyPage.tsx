@@ -56,11 +56,11 @@ function PrivacyDataSections() {
           </li>
           <li>
             <strong className="text-foreground">Training and health:</strong>{" "}
-            your Garmin credentials, synced activities and their metrics (such
-            as dates, duration, distance, elevation, power, heart rate, cadence,
-            speed, temperature, laps, strength sets, samples and GPS routes),
-            daily recovery and health metrics from Garmin, thresholds, body
-            measurements and manually entered activities.
+            your Garmin Connect connection, synced activities and their metrics
+            (such as dates, duration, distance, elevation, power, heart rate,
+            cadence, speed, temperature, laps, strength sets, samples and GPS
+            routes), daily recovery and health metrics from Garmin, thresholds,
+            body measurements and manually entered activities.
           </li>
           <li>
             <strong className="text-foreground">Coaching and diet:</strong>{" "}
@@ -113,9 +113,17 @@ function PrivacyDataSections() {
             identity.
           </li>
           <li>
-            <strong className="text-foreground">Garmin</strong> receives your
-            Garmin credentials to sync activities and health data. Your
-            credentials are encrypted at rest before storage.
+            <strong className="text-foreground">Garmin</strong>: you connect
+            your Garmin account through the{" "}
+            <a
+              href="https://developer.garmin.com/gc-developer-program/overview/"
+              className={linkClass}
+            >
+              Garmin Connect Developer Program
+            </a>
+            , which authorizes the app to sync your activities and health data.
+            We do not receive or store your Garmin password; the connection
+            token is encrypted at rest before storage.
           </li>
           <li>
             <strong className="text-foreground">
@@ -189,12 +197,12 @@ function PrivacyRightsSections() {
           Your account data is kept while your account is active. You can delete
           your account from Settings at any time. Deleting the account
           permanently removes the app's records for you, including plans,
-          activities, measurements, meals and photos, credentials, analyses,
-          replies, reviews and LLM call logs, and signs you out. The Auth0
-          identity remains with Auth0; signing in again creates a new, empty
-          account. Contact the operator if you also want the Auth0 identity
-          removed. Infrastructure backups and provider logs may retain copies
-          for a limited period under the providers' own retention rules.
+          activities, measurements, meals and photos, connection tokens and API
+          keys, analyses, replies, reviews and LLM call logs, and signs you out.
+          The Auth0 identity remains with Auth0; signing in again creates a new,
+          empty account. Contact the operator if you also want the Auth0
+          identity removed. Infrastructure backups and provider logs may retain
+          copies for a limited period under the providers' own retention rules.
         </p>
       </section>
 
@@ -203,12 +211,12 @@ function PrivacyRightsSections() {
           Security
         </h2>
         <p className="text-base text-muted-foreground">
-          Garmin credentials and OpenRouter API keys are encrypted at rest with
-          AES-256-GCM using a key bound to your account, and traffic to the app
-          uses HTTPS. Access is scoped to your account and the operator's
-          admin-only diagnostics. No online service can guarantee absolute
-          security, so please use a unique password with your sign-in provider
-          and keep your API key private.
+          Garmin Connect connection tokens and OpenRouter API keys are encrypted
+          at rest with AES-256-GCM using a key bound to your account, and
+          traffic to the app uses HTTPS. Access is scoped to your account and
+          the operator's admin-only diagnostics. No online service can guarantee
+          absolute security, so please use a unique password with your sign-in
+          provider and keep your API key private.
         </p>
       </section>
 

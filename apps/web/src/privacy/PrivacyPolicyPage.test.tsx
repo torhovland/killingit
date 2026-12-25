@@ -16,7 +16,8 @@ describe("PrivacyPolicyPage", () => {
 
     expect(html).toContain("Data we collect");
     expect(html).toContain("Training and health");
-    expect(html).toContain("Garmin");
+    expect(html).toContain("Garmin Connect Developer Program");
+    expect(html).not.toContain("Garmin credentials");
     expect(html).toContain("OpenRouter");
     expect(html).toContain("Open-Meteo");
     expect(html).toContain("Yr.no");
