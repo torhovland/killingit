@@ -16,6 +16,7 @@ const ROOT_MODULES = new Set([
   // App shell and entry point.
   "App.tsx",
   "AppBody.tsx",
+  "AppFooter.tsx",
   "AppHeader.tsx",
   "AppStatus.tsx",
   "ErrorBoundary.tsx",

@@ -60,6 +60,42 @@ test("a visitor signs in from the landing page and lands on the dashboard", asyn
   await expect(page.getByRole("heading", { name: "Your plan" })).toBeVisible();
 });
 
+test("the privacy policy is public and linked from the landing page and the app", async ({
+  page,
+}) => {
+  await page.goto("/privacy");
+  await expect(
+    page.getByRole("heading", { name: "Privacy policy" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("sign-in-page")).toHaveCount(0);
+
+  const today = await seed(page, { questions: "answered" });
+  await page.addInitScript((date) => {
+    localStorage.setItem("killingit.dev.today-override", date);
+  }, today);
+  await page.goto("/");
+  await expect(page.getByTestId("sign-in-page")).toBeVisible();
+  const landingFooter = page.getByTestId("app-footer");
+  await expect(
+    landingFooter.getByRole("link", { name: "Privacy policy" }),
+  ).toHaveAttribute("href", "/privacy");
+  await landingFooter.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy policy" }),
+  ).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByTestId("user-menu")).toBeVisible();
+  const appFooter = page.getByTestId("app-footer");
+  await appFooter.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(
+    page.getByRole("heading", { name: "Privacy policy" }),
+  ).toBeVisible();
+});
+
 test("a page keeps its URL across reload and the history buttons", async ({
   page,
 }) => {

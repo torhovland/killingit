@@ -11,7 +11,7 @@ interface UserMenuProps {
   picture?: string | null | undefined;
   isAdmin: boolean;
   status: AppBusyState | "idle";
-  currentPage: Page;
+  currentPage: Page | null;
   onNavigate: (page: Page) => void;
   onSignOut: () => void;
 }

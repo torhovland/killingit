@@ -3,7 +3,7 @@ import type { AthleteQuestionsResponse } from "@killingit/shared";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AuthState } from "./auth";
-import type { Page } from "./navigation";
+import type { Page, PublicPage } from "./navigation";
 import type { SurveyGate } from "./surveyGate";
 
 /** The app body only reads the session's sign-in state through its providers. */
@@ -59,6 +59,7 @@ interface BodyOptions {
   questionsError?: string | null;
   gate?: SurveyGate;
   page?: Page;
+  publicPage?: PublicPage | null;
   isAdmin?: boolean;
 }
 
@@ -82,6 +83,7 @@ function renderBody(options: BodyOptions = {}) {
           onRetryQuestions={onRetryQuestions}
           gate={options.gate ?? "page"}
           page={options.page ?? "coach"}
+          publicPage={options.publicPage ?? null}
           isAdmin={options.isAdmin ?? false}
           planRefreshKey={0}
           timeZone={null}
@@ -105,6 +107,7 @@ describe("AppBody", () => {
     const user = userEvent.setup();
 
     expect(screen.getByTestId("sign-in-page")).toBeDefined();
+    expect(screen.getByTestId("app-footer")).toBeDefined();
     expect(panelClasses().contains("max-w-5xl")).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Sign in" }));
@@ -117,6 +120,28 @@ describe("AppBody", () => {
 
     expect(screen.getByText("Loading…")).toBeDefined();
     expect(screen.queryByTestId("sign-in-page")).toBeNull();
+  });
+
+  it("shows the privacy policy publicly without waiting for auth or the profile", () => {
+    renderBody({
+      signedIn: false,
+      authLoading: true,
+      questions: null,
+      questionsLoading: true,
+      publicPage: "privacy",
+    });
+
+    expect(screen.getByTestId("privacy-policy-page")).toBeDefined();
+    expect(screen.queryByTestId("sign-in-page")).toBeNull();
+    expect(screen.queryByText("Loading…")).toBeNull();
+  });
+
+  it("shows the privacy policy to a signed-in athlete even with a pending survey", () => {
+    renderBody({ publicPage: "privacy", gate: "survey" });
+
+    expect(screen.getByTestId("privacy-policy-page")).toBeDefined();
+    expect(screen.queryByTestId("page-outlet")).toBeNull();
+    expect(screen.queryByTestId("survey-stub")).toBeNull();
   });
 
   it("waits for the athlete's profile", () => {
@@ -161,6 +186,7 @@ describe("AppBody", () => {
       "calendar",
     );
     expect(panelClasses().contains("max-w-7xl")).toBe(true);
+    expect(screen.getByTestId("app-footer")).toBeDefined();
   });
 
   it("keeps the survey's narrow panel when the gate replaces a calendar visit", async () => {

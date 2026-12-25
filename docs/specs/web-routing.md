@@ -15,18 +15,23 @@ ternary chain.
 
 ## Routes
 
-| Page          | Path             |
-| ------------- | ---------------- |
-| Coach         | `/coach`         |
-| Diet          | `/diet`          |
-| Fitness       | `/fitness`       |
-| Calendar      | `/calendar`      |
-| Activities    | `/activities`    |
-| Season review | `/season-review` |
-| Survey        | `/survey`        |
-| AI costs      | `/costs`         |
-| Settings      | `/settings`      |
-| Admin         | `/admin`         |
+| Page                    | Path             |
+| ----------------------- | ---------------- |
+| Coach                   | `/coach`         |
+| Diet                    | `/diet`          |
+| Fitness                 | `/fitness`       |
+| Calendar                | `/calendar`      |
+| Activities              | `/activities`    |
+| Season review           | `/season-review` |
+| Survey                  | `/survey`        |
+| AI costs                | `/costs`         |
+| Settings                | `/settings`      |
+| Admin                   | `/admin`         |
+| Privacy policy (public) | `/privacy`       |
+
+The privacy policy is the one public route: it lives outside the signed-in
+`Page` type and the account menu, and the guards never redirect it to `/coach`
+or `/survey`. See `docs/specs/privacy-policy.md`.
 
 ## Scope
 

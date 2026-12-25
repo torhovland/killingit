@@ -64,6 +64,37 @@ describe("useRouteGuards", () => {
     expect(window.location.pathname).toBe("/coach");
   });
 
+  it("keeps the public privacy policy open to a signed-out visitor", () => {
+    openPath("/privacy");
+
+    const { result } = renderGuards({
+      signedIn: false,
+      loadingUser: false,
+      user: null,
+      isAdmin: false,
+      surveyRequired: false,
+    });
+
+    expect(result.current.publicPage).toBe("privacy");
+    expect(window.location.pathname).toBe("/privacy");
+  });
+
+  it("keeps the privacy policy open to a signed-in athlete with a pending survey", () => {
+    openPath("/privacy");
+
+    const { result } = renderGuards({
+      signedIn: true,
+      loadingUser: false,
+      user: MEMBER,
+      isAdmin: false,
+      surveyRequired: true,
+    });
+
+    expect(result.current.publicPage).toBe("privacy");
+    expect(result.current.gate).toBe("page");
+    expect(window.location.pathname).toBe("/privacy");
+  });
+
   it("keeps an Auth0 callback URL for the SDK to consume", () => {
     openPath("/?code=abc&state=xyz");
 
