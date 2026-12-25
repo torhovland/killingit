@@ -79,11 +79,13 @@ test("the privacy policy is public and linked from the landing page and the app"
   await expect(
     landingFooter.getByRole("link", { name: "Privacy policy" }),
   ).toHaveAttribute("href", "/privacy");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await landingFooter.getByRole("link", { name: "Privacy policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(
     page.getByRole("heading", { name: "Privacy policy" }),
   ).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in" }).click();

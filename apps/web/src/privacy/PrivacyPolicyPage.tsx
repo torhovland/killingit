@@ -25,9 +25,9 @@ export function PrivacyPolicyPage() {
       </header>
 
       <p className="text-base text-muted-foreground">
-        Killing It is an AI training coach operated by Tor Hovland. This policy
-        explains what data the app collects, how it is used, who processes it,
-        and the choices you have. It applies to the app at killingit.hovland.co.
+        Killing It is an AI training coach. This policy explains what data the
+        app collects, how it is used, who processes it, and the choices you
+        have. It applies to the app at killingit.hovland.co.
       </p>
 
       <PrivacyDataSections />

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFooter } from "./AppFooter";
@@ -31,5 +31,21 @@ describe("AppFooter", () => {
     await user.click(screen.getByRole("link", { name: "Privacy policy" }));
 
     expect(window.location.pathname).toBe("/privacy");
+  });
+
+  it("scrolls to the top when opening the privacy policy", async () => {
+    openPath("/");
+    const scrollTo = spyOn(window, "scrollTo");
+    try {
+      scrollTo.mockImplementation(() => {});
+      render(<AppFooter />);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("link", { name: "Privacy policy" }));
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 });

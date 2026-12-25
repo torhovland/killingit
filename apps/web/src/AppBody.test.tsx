@@ -122,6 +122,15 @@ describe("AppBody", () => {
     expect(screen.queryByTestId("sign-in-page")).toBeNull();
   });
 
+  it("keeps the shared footer at the bottom of short pages", () => {
+    renderBody({ signedIn: false, authLoading: true });
+    const panel = screen.getByTestId("app-panel");
+    const footer = screen.getByTestId("app-footer");
+
+    expect(panel.lastElementChild).toBe(footer);
+    expect(footer.classList.contains("mt-auto")).toBe(true);
+  });
+
   it("shows the privacy policy publicly without waiting for auth or the profile", () => {
     renderBody({
       signedIn: false,

@@ -13,6 +13,7 @@ function handlePrivacyClick(event: MouseEvent<HTMLAnchorElement>): void {
   }
   event.preventDefault();
   navigateToPath(PRIVACY_PATH);
+  window.scrollTo({ top: 0 });
 }
 
 /**
@@ -22,7 +23,7 @@ function handlePrivacyClick(event: MouseEvent<HTMLAnchorElement>): void {
 export function AppFooter() {
   return (
     <footer
-      className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-6 text-sm text-muted-foreground sm:px-4"
+      className="mx-auto mt-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-6 text-sm text-muted-foreground sm:px-4"
       data-testid="app-footer"
     >
       <p>Killing It</p>

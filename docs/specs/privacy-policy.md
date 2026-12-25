@@ -46,7 +46,10 @@ page and the signed-in app.
 - The header keeps its brand link and, when signed in, its account menu; no
   account-menu item is marked current on the privacy page.
 - `AppFooter` renders the Privacy policy link on every shell view, including
-  the landing page and the signed-in app.
+  the landing page and the signed-in app. Clicking the link scrolls to the top
+  of the policy, and the footer stays at the bottom of the page on short pages
+  such as loading states.
+- The policy names the operator in the Contact section only.
 - `PrivacyPolicyPage` is presentational and renders static semantic markup with
   the app's existing design tokens only.
 
@@ -57,7 +60,8 @@ page and the signed-in app.
 2. Opening `/privacy` while signed in, including with an unanswered survey
    question, shows the privacy policy instead of the survey.
 3. The landing page and the signed-in app both show a footer with a
-   `Privacy policy` link pointing to `/privacy`; following it opens the policy.
+   `Privacy policy` link pointing to `/privacy`; following it opens the policy
+   at the top of the page, and the footer remains at the bottom on short pages.
 4. Unit tests cover the public endpoint path lookup, the route guards, the
    privacy policy content and the footer link; the e2e suite covers public
    access and the footer links.
