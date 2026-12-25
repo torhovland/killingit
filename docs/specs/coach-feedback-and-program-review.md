@@ -151,7 +151,8 @@ and the reply is null; the failure is logged.
 - **Coach reply** (`coachReplyPrompt`): system prompt asks for a 1–2 sentence
   reply that acknowledges the input and says which level of the training plan
   it changes, if any, and what the coach will adjust; when it does not, the
-  reply says the plan stands. The shared `REPLY_PLAN_CHANGE_RULES` fragment in
+  reply does not mention the plan or comment that nothing changes. The shared
+  `REPLY_PLAN_CHANGE_RULES` fragment in
   `promptRules.ts` owns that instruction, so the words the athlete reads agree
   with the `planChangeScope` the same completion returns. The user prompt
   contains the shared athlete and

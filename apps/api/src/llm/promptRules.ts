@@ -548,10 +548,10 @@ export const PLAN_CHANGE_SCOPE_RULES = `Also decide the highest level of the tra
 
 /**
  * How a coach reply reports the plan decision it just made. The reply and
- * `planChangeScope` come from the same completion, so the athlete must hear
- * the same answer in both: a change at the named level, or a plan that stands.
+ * `planChangeScope` come from the same completion, so the athlete hears the
+ * same answer in both. When nothing changes, the reply leaves the plan out.
  */
-export const REPLY_PLAN_CHANGE_RULES = `In the reply, say plainly which level of the plan this changes and what you'll change, naming the day, week, block or season. When it changes nothing, say the plan stands. Never promise an adjustment that "planChangeScope" says won't happen.`;
+export const REPLY_PLAN_CHANGE_RULES = `In the reply, say plainly which level of the plan this changes and what you'll change, naming the day, week, block or season. When it changes nothing, do not mention the plan; it is not necessary to comment that nothing changes. Never promise an adjustment that "planChangeScope" says won't happen.`;
 
 /**
  * The two internal signals a coach reply reports so a later phase does not
