@@ -204,8 +204,11 @@ through a disciplined process:
     it.
 13. **Strict review.** Be strict and thorough; nitpicking is encouraged. Comment
     on the PR unless everything looks good.
-14. **Implementation ends in a pull request.** Finish every implementation by
-    pushing and opening a PR, not a local edit.
+14. **Implementation ends in a pull request, every time.** Treat the PR as part
+    of the deliverable, never as a follow-up: branch, commit, push and open a PR
+    with `gh pr create` before reporting completion, even when the user never
+    asked for a PR. Never stop after local edits or wait for the user to ask,
+    and include the PR URL in the final answer.
 
 ## Licensing
 
@@ -230,6 +233,9 @@ through a disciplined process:
   `bun run typecheck`, `bun run lint`, `bun run format`, `bun run check:unused`,
   `bun run test` and `bun run check:garmin` locally (or verify the equivalent
   CI checks pass), and confirm they all succeed before pushing.
+- **Open the PR before reporting completion.** Every implementation task ends
+  with commits pushed on a branch and a pull request opened without waiting to
+  be asked: do not stop at local edits, and report the PR URL when you finish.
 - **Make sure CI passes on PRs.** After opening or updating a PR, make sure CI
   passes.
 
