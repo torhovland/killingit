@@ -42,11 +42,31 @@ export const PAGES = Object.keys(PAGE_DEFINITIONS) as Page[];
 
 const COACH_PATH = PAGE_DEFINITIONS.coach.path;
 
+interface PublicPageDefinition {
+  /** The canonical URL of the page. */
+  path: `/${string}`;
+}
+
+/**
+ * Pages anyone can open without signing in. They are not in the account menu
+ * and the survey gate never replaces them.
+ */
+const PUBLIC_PAGE_DEFINITIONS = {
+  privacy: { path: "/privacy" },
+} as const satisfies Record<string, PublicPageDefinition>;
+
+export type PublicPage = keyof typeof PUBLIC_PAGE_DEFINITIONS;
+
+const PUBLIC_PAGES = Object.keys(PUBLIC_PAGE_DEFINITIONS) as PublicPage[];
+
+/** The public privacy policy URL, linked from the app footer. */
+export const PRIVACY_PATH = PUBLIC_PAGE_DEFINITIONS.privacy.path;
+
 const NavigationContext = createContext<(page: Page) => void>(() => {});
 
 const pathListeners = new Set<() => void>();
 
-function pagePath(page: Page): string {
+function pagePath(page: Page): `/${string}` {
   return PAGE_DEFINITIONS[page].path;
 }
 
@@ -58,26 +78,39 @@ export function pageWidthClass(page: Page): "max-w-5xl" | "max-w-7xl" {
   return PAGE_DEFINITIONS[page].wide ? "max-w-7xl" : "max-w-5xl";
 }
 
+/** A path without a trailing slash, except for the root path. */
+function normalizePath(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith("/")
+    ? pathname.slice(0, -1)
+    : pathname;
+}
+
 /** The page whose path is `pathname`, or null for an unknown path. */
 export function pageForPath(pathname: string): Page | null {
-  const normalized =
-    pathname.length > 1 && pathname.endsWith("/")
-      ? pathname.slice(0, -1)
-      : pathname;
+  const normalized = normalizePath(pathname);
   return PAGES.find((page) => pagePath(page) === normalized) ?? null;
 }
 
+/** The public page whose path is `pathname`, or null for any other path. */
+export function publicPageForPath(pathname: string): PublicPage | null {
+  const normalized = normalizePath(pathname);
+  return (
+    PUBLIC_PAGES.find(
+      (page) => PUBLIC_PAGE_DEFINITIONS[page].path === normalized,
+    ) ?? null
+  );
+}
+
 /**
- * Move to `page` through the History API. The current path is left alone so a
- * menu click on the current page adds no duplicate history entry; subscribers
- * re-read it either way. Redirects pass `replace` so back does not bounce
- * between a guard and the page it rejected.
+ * Move the browser to `path` through the History API. The current path is left
+ * alone so a link to the current page adds no duplicate history entry;
+ * subscribers re-read it either way. Redirects pass `replace` so back does not
+ * bounce between a guard and the page it rejected.
  */
-export function navigateToPage(
-  page: Page,
+export function navigateToPath(
+  path: `/${string}`,
   { replace = false }: { replace?: boolean } = {},
 ): void {
-  const path = pagePath(page);
   if (window.location.pathname !== path) {
     if (replace) {
       window.history.replaceState(null, "", path);
@@ -88,6 +121,14 @@ export function navigateToPage(
   for (const listener of pathListeners) {
     listener();
   }
+}
+
+/** Move to `page` through the History API. */
+export function navigateToPage(
+  page: Page,
+  options: { replace?: boolean } = {},
+): void {
+  navigateToPath(pagePath(page), options);
 }
 
 function subscribeToPath(listener: () => void): () => void {

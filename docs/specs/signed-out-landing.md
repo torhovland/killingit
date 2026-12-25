@@ -17,7 +17,7 @@ is worth signing in to, instead of seeing only a bare sign-in button.
 - It keeps one prominent `Sign in` action, plus a short note that the athlete
   connects Garmin and supplies their own OpenRouter API key.
 - The existing header, install action, and offline/update banners stay as they
-  are.
+  are, and the app footer links to the public privacy policy.
 
 ## Acceptance criteria
 

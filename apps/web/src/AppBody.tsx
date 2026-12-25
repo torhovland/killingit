@@ -1,13 +1,15 @@
 import type { AthleteQuestionsResponse } from "@killingit/shared";
 import type { ReactNode } from "react";
+import { AppFooter } from "./AppFooter";
 import { CoachingSurveyPage } from "./coach/CoachingSurveyPage";
 import { CurrentUserLoadError } from "./CurrentUserProvider";
 import { PageOutlet } from "./PageOutlet";
 import { PlanGenerationProvider } from "./plan/PlanGenerationProvider";
 import { SignInPage } from "./SignInPage";
+import { PrivacyPolicyPage } from "./privacy/PrivacyPolicyPage";
 import { Button } from "./components/Button";
 import { cn } from "./components/cn";
-import type { Page } from "./navigation";
+import type { Page, PublicPage } from "./navigation";
 import { panelWidthClass, type SurveyGate } from "./surveyGate";
 
 interface AppBodyProps {
@@ -27,6 +29,8 @@ interface AppBodyProps {
   gate: SurveyGate;
   /** The page the URL shows. */
   page: Page;
+  /** The public page the URL shows, or null for an app page. */
+  publicPage?: PublicPage | null;
   /** Whether the account is the admin. */
   isAdmin: boolean;
   /** Increment when athlete answers change so the plan refreshes. */
@@ -43,25 +47,33 @@ interface AppBodyProps {
  * all inside the app-wide plan generation and account load state.
  */
 export function AppBody(props: AppBodyProps) {
-  const { signedIn, gate, page } = props;
+  const { signedIn, gate, page, publicPage = null } = props;
   // The month grid needs room for a wide week box plus seven day columns, so
   // the calendar gets a wider content panel than the other pages. While the
   // survey gate replaces the page, the survey's narrower panel applies.
-  const contentWidth = signedIn ? panelWidthClass(gate, page) : "max-w-5xl";
+  const contentWidth =
+    signedIn && publicPage === null ? panelWidthClass(gate, page) : "max-w-5xl";
 
   return (
     <div
       className={cn(
-        "mx-auto flex w-full",
+        "mx-auto flex w-full flex-1",
         contentWidth,
         "flex-col gap-4 px-0 py-4 sm:px-4 sm:py-6",
       )}
       data-testid="app-panel"
     >
       <PlanGenerationProvider>
-        <CurrentUserLoadError />
-        {renderBody(props)}
+        {publicPage === "privacy" ? (
+          <PrivacyPolicyPage />
+        ) : (
+          <>
+            <CurrentUserLoadError />
+            {renderBody(props)}
+          </>
+        )}
       </PlanGenerationProvider>
+      <AppFooter />
     </div>
   );
 }

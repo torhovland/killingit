@@ -128,12 +128,13 @@ class, and no inline style is added for anything constant.
 
 Page and feature components live in the directory that owns them, beside their
 tests: `calendar/`, `fitness/`, `diet/`, `settings/`, `admin/`, `plan/`,
-`costs/`, `activities/` and `coach/` each hold their components, sections and
-single-page helpers. Only shared primitives belong in `components/`; the shared
-chart frame, legend and series palette, geometry and keyboard and hover hooks
-live in `charts/`, and pieces used across pages (`TrainingLoadLine`,
-`CalorieBalancePanel`, `mapProjection`, the current-user and time-zone providers,
-and the app shell's `AppHeader`, `UserMenu` and `AppBody`) stay at the root.
+`costs/`, `activities/`, `coach/` and `privacy/` each hold their components,
+sections and single-page helpers. Only shared primitives belong in
+`components/`; the shared chart frame, legend and series palette, geometry and
+keyboard and hover hooks live in `charts/`, and pieces used across pages
+(`TrainingLoadLine`, `CalorieBalancePanel`, `mapProjection`, the current-user
+and time-zone providers, and the app shell's `AppHeader`, `UserMenu`, `AppBody`
+and `AppFooter`) stay at the root.
 Only that shared plumbing belongs at the root: `apps/web/src/rootModules.test.ts`
 fails when a new page or feature module is added there instead of its
 directory.

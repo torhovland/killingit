@@ -47,7 +47,7 @@ function AppShell() {
   // admin's own settings page stays open, because the admin edits the
   // questions that block everyone.
   const surveyRequired = questions !== null && !questions.complete;
-  const { page, gate } = useRouteGuards({
+  const { page, publicPage, gate } = useRouteGuards({
     signedIn,
     authLoading: auth.isLoading,
     loadingUser,
@@ -83,7 +83,7 @@ function AppShell() {
             picture={auth.picture}
             isAdmin={isAdmin}
             status={status}
-            page={page}
+            page={publicPage === null ? page : null}
             installable={pwa.installable}
             onInstall={() => void pwa.install()}
             onNavigate={navigateToPage}
@@ -106,6 +106,7 @@ function AppShell() {
             onRetryQuestions={() => void loadQuestions()}
             gate={gate}
             page={page}
+            publicPage={publicPage}
             isAdmin={isAdmin}
             planRefreshKey={planRefreshKey}
             timeZone={timeZone}

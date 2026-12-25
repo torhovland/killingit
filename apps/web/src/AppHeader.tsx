@@ -16,8 +16,8 @@ interface AppHeaderProps {
   isAdmin: boolean;
   /** The header spinner's shared busy state. */
   status: AppBusyState | "idle";
-  /** The page on screen, marked in the account menu. */
-  page: Page;
+  /** The app page on screen, or null on a public page. */
+  page: Page | null;
   /** Whether the browser offered installation. */
   installable: boolean;
   onInstall: () => void;

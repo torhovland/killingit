@@ -1,5 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { PAGES, pageForPath, pageLabel, pageWidthClass } from "./navigation";
+import {
+  PAGES,
+  PRIVACY_PATH,
+  pageForPath,
+  pageLabel,
+  pageWidthClass,
+  publicPageForPath,
+} from "./navigation";
 
 describe("page routes", () => {
   it("gives every page a distinct, canonical path it resolves back to", () => {
@@ -29,6 +36,14 @@ describe("page routes", () => {
     expect(pageForPath("/")).toBeNull();
     expect(pageForPath("/season_review")).toBeNull();
     expect(pageForPath("/nope")).toBeNull();
+  });
+
+  it("resolves the public privacy policy route outside the app pages", () => {
+    expect(PRIVACY_PATH).toBe("/privacy");
+    expect(publicPageForPath("/privacy")).toBe("privacy");
+    expect(publicPageForPath("/privacy/")).toBe("privacy");
+    expect(publicPageForPath("/nope")).toBeNull();
+    expect(pageForPath("/privacy")).toBeNull();
   });
 
   it("labels the pages for the account menu", () => {
