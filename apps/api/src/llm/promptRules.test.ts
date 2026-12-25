@@ -285,6 +285,11 @@ describe("shared prompt composition", () => {
     // The reply must name the level it will adjust, so it cannot promise a
     // season change that only revises the week.
     expect(REPLY_PLAN_CHANGE_RULES).toContain("level");
+    // When nothing changes, the reply does not announce that the plan stands.
+    expect(REPLY_PLAN_CHANGE_RULES).toContain(
+      "it is not necessary to comment that nothing changes",
+    );
+    expect(REPLY_PLAN_CHANGE_RULES).not.toContain("say the plan stands");
   });
 
   it("names the default diet goal in the plan rules", () => {

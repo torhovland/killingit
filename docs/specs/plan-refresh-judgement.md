@@ -122,8 +122,9 @@ volunteered. The scope makes the coach's judgement travel to the revision.
   level the input changes, and says `none` when the plan stands. It no longer
   asks for a boolean; `planChangeNeeded` is derived by the API.
 - The reply rule puts the decision in the athlete's words: a reply says which
-  level it will adjust, and says the plan stands when the scope is `none`. The
-  reply never promises an adjustment its own scope denies.
+  level it will adjust, and does not mention the plan or comment that nothing
+  changes when the scope is `none`. The reply never promises an adjustment its
+  own scope denies.
 - A missing flag or scope fails open. A reply or analysis that ignores the JSON
   contract, or omits the field, is treated as `season` when it asks for a
   change, so an unparsed answer can never silently drop a needed refresh.
