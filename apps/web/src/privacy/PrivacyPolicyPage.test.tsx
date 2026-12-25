@@ -9,6 +9,9 @@ describe("PrivacyPolicyPage", () => {
     expect(html).toContain('data-testid="privacy-policy-page"');
     expect(html).toContain(">Privacy policy</h1>");
     expect(html).toContain("Last updated:");
+    expect(html).not.toContain("AI training coach operated by Tor Hovland");
+    expect(html.match(/Tor Hovland/g)).toHaveLength(1);
+    expect(html).toContain("Killing It is operated by Tor Hovland.");
   });
 
   it("explains what data is collected and which third parties process it", () => {
