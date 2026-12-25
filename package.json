@@ -43,15 +43,15 @@
     "@eslint/js": "^10.0.1",
     "@killingit/benchmark": "workspace:*",
     "@playwright/test": "^1.66.1",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "knip": "^6.56.2",
+    "globals": "^17.15.1",
+    "knip": "^6.58.0",
     "prettier": "^3.10.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "typescript7": "npm:typescript@^7.1.2"
   }
 }
