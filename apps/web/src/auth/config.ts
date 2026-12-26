@@ -1,10 +1,13 @@
 import type { Auth0ProviderWithConfigOptions } from "@auth0/auth0-react";
+import { publicPageForPath } from "../navigation";
 
 export interface Auth0Config {
   domain?: string | undefined;
   clientId?: string | undefined;
   audience?: string | undefined;
   redirectUri: string;
+  /** The path the provider initialises on; defaults to the browser's path. */
+  pathname?: string;
 }
 
 /**
@@ -28,7 +31,13 @@ export interface Auth0Config {
 export function auth0ProviderOptions(
   config: Auth0Config,
 ): Auth0ProviderWithConfigOptions | null {
-  const { domain, clientId, audience, redirectUri } = config;
+  const {
+    domain,
+    clientId,
+    audience,
+    redirectUri,
+    pathname = window.location.pathname,
+  } = config;
   if (!domain || !clientId) {
     return null;
   }
@@ -39,6 +48,10 @@ export function auth0ProviderOptions(
     cacheLocation: "localstorage",
     useRefreshTokens: true,
     useRefreshTokensFallback: true,
+    // Garmin's OAuth callback also returns `code` and `state`, but those belong
+    // to our API, not Auth0. Without this the SDK exchanges Garmin's code at
+    // Auth0 and the athlete appears signed out instead of connecting Garmin.
+    skipRedirectCallback: publicPageForPath(pathname) === "oauth2",
     authorizationParams: {
       redirect_uri: redirectUri,
       ...(audience ? { audience } : {}),

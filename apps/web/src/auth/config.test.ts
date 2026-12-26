@@ -35,4 +35,12 @@ describe("auth0ProviderOptions", () => {
     expect(withAudience?.authorizationParams?.audience).toBe(audience);
     expect(withoutAudience?.authorizationParams?.audience).toBeUndefined();
   });
+
+  it("skips Auth0's redirect callback on the Garmin OAuth callback page", () => {
+    const garmin = auth0ProviderOptions({ ...base, pathname: "/oauth2" });
+    const coach = auth0ProviderOptions({ ...base, pathname: "/coach" });
+
+    expect(garmin?.skipRedirectCallback).toBe(true);
+    expect(coach?.skipRedirectCallback).toBe(false);
+  });
 });

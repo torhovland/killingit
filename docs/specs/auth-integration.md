@@ -180,6 +180,13 @@ only replaces that module.
   athlete stays on the landing page after a successful sign-in. Once auth has
   settled, a rejected callback is canonicalised so its params do not linger.
   See `docs/specs/web-routing.md`.
+- **The Auth0 provider ignores the Garmin OAuth callback.** Garmin's redirect to
+  `/oauth2` carries `code` and `state` in the query string, which the Auth0 SDK
+  would otherwise treat as its own login response and attempt to exchange at
+  Auth0, leaving the athlete apparently signed out. `auth0ProviderOptions` sets
+  `skipRedirectCallback` when the app initialises on that public page, so the
+  SDK checks the existing session instead and the Garmin callback page can post
+  the code to the API. See `docs/specs/garmin-activity-integration.md`.
 - **`useAuth` returns a stable session object.** The adapter wraps each SDK
   callback in `useCallback` and memoizes the returned `AuthState`, so its
   identity changes only when the session does (sign-in state, loading state, or
