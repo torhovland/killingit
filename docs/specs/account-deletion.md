@@ -48,7 +48,9 @@ behind.
   statement.
 - `UserStore.deleteUser(sub)` performs the delete; an unknown subject is a
   no-op.
-- `DELETE /api/me` requires auth and returns `{ "deleted": true }`.
+- `DELETE /api/me` revokes the account's Garmin connection first (best effort;
+  a failure is logged and local deletion still proceeds), requires auth and
+  returns `{ "deleted": true }`.
 
 ## Testing
 

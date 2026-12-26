@@ -15,7 +15,6 @@ import {
   garminWebhookTokenFromEnv,
 } from "../garmin/config.js";
 import {
-  ensureGarminAccessToken,
   encryptGarminTokens,
   garminCredentialsKeyFromEnv,
 } from "../garmin/credentials.js";
@@ -31,6 +30,8 @@ import {
   type GarminPushEventInput,
 } from "../garmin/push/events.js";
 import { processGarminPushEvents } from "../garmin/push/processor.js";
+import { deleteGarminData } from "../garmin/data.js";
+import { revokeGarminConnection } from "../garmin/revoke.js";
 import { dbGarminStore } from "../garmin/store.js";
 import { zValidator } from "../http/validation.js";
 import {
@@ -56,6 +57,7 @@ const webhookParamSchema = z.object({
  */
 export function createGarminRoute(deps: ResolvedAppDependencies): Hono {
   const store = deps.garminStore ?? dbGarminStore;
+  const removeGarminData = deps.deleteGarminData ?? deleteGarminData;
   const pushStore = deps.garminPushStore ?? dbGarminPushStore;
   const loadKeys = deps.garminCredentialsKey ?? garminCredentialsKeyFromEnv;
   const now = deps.now ?? (() => new Date());
@@ -173,24 +175,21 @@ export function createGarminRoute(deps: ResolvedAppDependencies): Hono {
       const user = getUser(c);
       const connection = await store.loadConnection(user.id);
       if (connection !== null) {
-        const oauth = oauthFor();
-        if (oauth !== null) {
-          try {
-            const { accessToken } = await ensureGarminAccessToken(connection, {
-              oauth,
-              store,
-              loadKeys,
-              now,
-            });
-            await oauth.deleteRegistration(accessToken);
-          } catch (err) {
-            console.error("[garmin] token revocation failed:", err);
-          }
-        }
+        await revokeGarminConnection(user.id, {
+          store,
+          oauth: oauthFor(),
+          loadKeys,
+          now,
+        });
         await store.deleteConnection(user.id);
       }
       await store.deleteOAuthStatesForUser(user.id);
       return c.json(statusResponse(false, oauthFor() !== null));
+    })
+    .delete("/data", async (c) => {
+      const user = getUser(c);
+      await removeGarminData(user.id);
+      return c.json({ deleted: true });
     })
     .post(
       "/webhook/:token",

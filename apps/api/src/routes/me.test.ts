@@ -1,6 +1,9 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Auth0Provider } from "../auth/auth0.js";
+import { credentialsKeyFromEnv, encrypt } from "../crypto/credentials.js";
+import type { GarminOAuthClient } from "../garmin/oauth.js";
+import type { GarminStore, StoredGarminConnection } from "../garmin/store.js";
 import { createApp } from "../index.js";
 import type { UserStore } from "../users/store.js";
 import { apiRequest } from "../testFixtures/request.js";
@@ -15,6 +18,33 @@ let validToken: string;
 let app: ReturnType<typeof createApp>;
 let signedInSub = "";
 const deleted = { sub: null as string | null };
+const garmin = { connection: null as StoredGarminConnection | null };
+const revocation = {
+  calls: [] as string[],
+  outcome: "revoke" as "revoke" | "fail",
+};
+let exportedUserId: number | null = null;
+
+const garminStore: GarminStore = {
+  saveConnection: () => Promise.resolve(),
+  loadConnection: () => Promise.resolve(garmin.connection),
+  loadConnectionByGarminUserId: () => Promise.resolve(null),
+  deleteConnection: () => Promise.resolve(),
+  deleteConnectionByGarminUserId: () => Promise.resolve(false),
+  deletePushEventsForUser: () => Promise.resolve(),
+  saveOAuthState: () => Promise.resolve(),
+  consumeOAuthState: () => Promise.resolve(null),
+  deleteOAuthStatesForUser: () => Promise.resolve(),
+};
+
+const revokingOAuth = {
+  deleteRegistration: (accessToken: string) => {
+    revocation.calls.push(accessToken);
+    return revocation.outcome === "revoke"
+      ? Promise.resolve()
+      : Promise.reject(new Error("Garmin unavailable"));
+  },
+} as unknown as GarminOAuthClient;
 
 const userStore: UserStore = {
   ensureUser: (sub) =>
@@ -71,7 +101,18 @@ beforeAll(async () => {
       ),
   );
 
-  app = createApp({ authProvider: provider, userStore });
+  process.env.TEST_GARMIN_KEY = "garmin-account-deletion-key";
+  app = createApp({
+    authProvider: provider,
+    userStore,
+    garminStore,
+    garminOAuthClient: revokingOAuth,
+    garminCredentialsKey: () => credentialsKeyFromEnv("TEST_GARMIN_KEY"),
+    exportAccountData: (userId) => {
+      exportedUserId = userId;
+      return Promise.resolve({ format: "test-export", userId });
+    },
+  });
 
   signedInSub = "auth0|athlete-123";
   validToken = await new SignJWT({})
@@ -132,6 +173,22 @@ describe("GET /api/me", () => {
     expect(body.sub).toBe(signedInSub);
     expect(body.role).toBe("admin");
     expect(body.timezone).toBeNull();
+  });
+
+  it("exports the signed-in account's data as a downloadable JSON file", async () => {
+    const res = await app.fetch(
+      apiRequest("http://localhost/api/me/export", {
+        headers: { authorization: `Bearer ${validToken}` },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="killing-it-export-\d{4}-\d{2}-\d{2}\.json"$/,
+    );
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(exportedUserId).toBe(1);
+    expect(await res.json()).toEqual({ format: "test-export", userId: 1 });
   });
 
   it("saves the athlete's time zone", async () => {
@@ -254,6 +311,62 @@ describe("DELETE /api/me", () => {
       apiRequest("http://localhost/api/me", { method: "DELETE" }),
     );
     expect(res.status).toBe(401);
+  });
+
+  async function connectedGarmin(): Promise<void> {
+    const keys = await credentialsKeyFromEnv("TEST_GARMIN_KEY");
+    garmin.connection = {
+      userId: 1,
+      garminUserId: "garmin-delete-user",
+      accessTokenEncrypted: await encrypt("garmin-access", keys, 1),
+      refreshTokenEncrypted: await encrypt("garmin-refresh", keys, 1),
+      accessTokenExpiresAt: new Date("2099-01-01T00:00:00Z"),
+      refreshTokenExpiresAt: null,
+      connectedAt: new Date(0),
+      updatedAt: new Date(0),
+    };
+  }
+
+  it("revokes the Garmin connection before deleting the account", async () => {
+    await connectedGarmin();
+    revocation.calls.length = 0;
+    revocation.outcome = "revoke";
+    deleted.sub = "pending";
+
+    const res = await app.fetch(
+      apiRequest("http://localhost/api/me", {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${validToken}` },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(revocation.calls).toEqual(["garmin-access"]);
+    expect(deleted.sub).toBe(signedInSub);
+    garmin.connection = null;
+  });
+
+  it("still deletes local data when Garmin revocation fails", async () => {
+    await connectedGarmin();
+    revocation.calls.length = 0;
+    revocation.outcome = "fail";
+    deleted.sub = "pending";
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await app.fetch(
+        apiRequest("http://localhost/api/me", {
+          method: "DELETE",
+          headers: { authorization: `Bearer ${validToken}` },
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(revocation.calls).toEqual(["garmin-access"]);
+      expect(deleted.sub).toBe(signedInSub);
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+      garmin.connection = null;
+    }
   });
 
   it("deletes the signed-in account", async () => {

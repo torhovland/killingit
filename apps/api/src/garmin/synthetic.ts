@@ -28,6 +28,8 @@ function syntheticActivities(today: string): Activity[] {
   return [
     {
       id: 900_000_001,
+      source: "garmin",
+      deviceModel: "Synthetic Forerunner",
       name: "Synthetic easy run",
       type: "running",
       startDate: runStart,

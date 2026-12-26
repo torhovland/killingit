@@ -18,6 +18,11 @@ import { loadUnansweredActivityComments } from "../plans/inputs.js";
 import type { QuestionAnswerStore } from "../questions/answers.js";
 import { saveCoachReply, type StoredCoachReply } from "../plans/replies.js";
 import type { PlanStore } from "../plans/store.js";
+import {
+  activityAiSource,
+  normalizeSources,
+  promptSources,
+} from "../provenance/sources.js";
 import { loadReplyContext, type ReplyContextInput } from "./replyContext.js";
 
 /** The athlete input the coach is replying to. */
@@ -149,6 +154,7 @@ export async function replyToCoachingInput(
       model: reply.model,
       planChangeNeeded: reply.planChangeNeeded,
       planChangeScope: reply.planChangeScope,
+      sources: reply.sources,
     });
     return {
       ...stored,
@@ -278,6 +284,7 @@ export async function replyToUnansweredActivityComments(
         model: llm.dailyModel,
         planChangeNeeded: reply.planChangeNeeded,
         planChangeScope: reply.planChangeScope,
+        sources: replySources(context, item.id),
       });
       stored.push({
         ...saved,
@@ -362,8 +369,28 @@ export async function answerCoachingQuestion(
       };
 }
 
-/** A reply generated for one input, with the model that wrote it. */
-type GeneratedReply = CoachReplyOutcome & { model: string };
+/** A reply generated for one input, with the model and sources that wrote it. */
+type GeneratedReply = CoachReplyOutcome & {
+  model: string;
+  sources: ReturnType<typeof promptSources>;
+};
+
+/** Sources for a reply, adding the target activity's own source when known. */
+function replySources(
+  context: PlanContextInput,
+  targetActivityId?: string,
+): ReturnType<typeof promptSources> {
+  const sources = promptSources(context);
+  if (targetActivityId !== undefined) {
+    const target = context.recentActivities.find(
+      (entry) => String(entry.summary.id) === targetActivityId,
+    );
+    if (target !== undefined) {
+      sources.push(activityAiSource(target.summary.source));
+    }
+  }
+  return normalizeSources(sources);
+}
 
 /**
  * Loads the plan, the profile and the athlete's training context, then asks for
@@ -394,17 +421,18 @@ async function generateReply(
   }
 
   try {
+    const context = await (deps.loadContext ?? loadReplyContext)({
+      userId,
+      today,
+      timezone: options.timezone,
+      athleteAnswers: answers.map(toAnswerContext),
+    });
     const outcome = await generateCoachReply(
       llm.provider,
       { apiKey: llm.apiKey, model: llm.dailyModel },
       {
         plan: plan.plan,
-        context: await (deps.loadContext ?? loadReplyContext)({
-          userId,
-          today,
-          timezone: options.timezone,
-          athleteAnswers: answers.map(toAnswerContext),
-        }),
+        context,
         request: options.request,
       },
       options.kind,
@@ -419,6 +447,7 @@ async function generateReply(
           athleteReadingNeeded: outcome.athleteReadingNeeded,
           analysisRegenerationNeeded: outcome.analysisRegenerationNeeded,
           model: llm.dailyModel,
+          sources: promptSources(context),
         };
   } catch (err) {
     console.error(`[${options.label}] could not generate a reply:`, err);

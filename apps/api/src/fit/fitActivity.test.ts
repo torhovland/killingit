@@ -24,7 +24,11 @@ function cyclingFixture(
   const messages: FitFixtureMessage[] = [
     {
       global: 0,
-      fields: [fitField.uint8(0, 4), fitField.uint32(4, START_SECONDS)],
+      fields: [
+        fitField.uint8(0, 4),
+        fitField.uint32(4, START_SECONDS),
+        fitField.string(8, "Edge 1040"),
+      ],
     },
     {
       global: 18,
@@ -114,6 +118,8 @@ describe("FIT activity parsing", () => {
     expect(id).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER);
     expect(uploadedActivityId(bytes)).toBe(id);
     expect(activity).toMatchObject({
+      source: "upload",
+      deviceModel: "Edge 1040",
       name: "Road biking",
       type: "road_biking",
       startDate: new Date(

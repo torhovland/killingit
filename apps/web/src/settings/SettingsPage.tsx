@@ -3,6 +3,7 @@ import { useAuth } from "../auth";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 import { DietSection } from "./DietSection";
+import { ExportDataSection } from "./ExportDataSection";
 import { GarminSection } from "./GarminSection";
 import { LlmSection } from "./LlmSection";
 import { LocationSection } from "./LocationSection";
@@ -202,6 +203,8 @@ export function SettingsPage({
           Third-party licences
         </a>
       </Card>
+
+      <ExportDataSection />
 
       <DeleteAccountSection />
     </section>

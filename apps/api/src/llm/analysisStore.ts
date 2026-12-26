@@ -1,4 +1,4 @@
-import type { PlanChangeScope } from "@killingit/shared";
+import type { AiInputSource, PlanChangeScope } from "@killingit/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { activityAnalyses, type ActivityAnalysis } from "../db/schema.js";
@@ -16,6 +16,8 @@ export interface StoredAnalysis {
   planChangeNeeded: boolean;
   /** How far the coach said the change reaches; absent on rows before the scope. */
   planChangeScope?: PlanChangeScope | undefined;
+  /** The input sources this analysis used. */
+  sources?: AiInputSource[] | undefined;
 }
 
 /** Maps one stored analysis row to the shape the API is built from. */
@@ -28,6 +30,7 @@ function toStoredAnalysis(row: ActivityAnalysis): StoredAnalysis {
     generatedAt: row.updatedAt,
     planChangeNeeded: row.planChangeNeeded,
     planChangeScope: row.planChangeScope,
+    sources: row.sources,
   };
 }
 
@@ -71,6 +74,7 @@ export async function saveAnalysis(input: {
   text: string;
   planChangeNeeded: boolean;
   planChangeScope: PlanChangeScope;
+  sources?: readonly AiInputSource[] | undefined;
 }): Promise<StoredAnalysis> {
   const kind = input.kind ?? "general";
   const now = new Date();
@@ -85,6 +89,7 @@ export async function saveAnalysis(input: {
       analysis: input.text,
       planChangeNeeded: input.planChangeNeeded,
       planChangeScope: input.planChangeScope,
+      sources: [...(input.sources ?? [])],
       updatedAt: now,
     })
     .onConflictDoUpdate({
@@ -99,6 +104,7 @@ export async function saveAnalysis(input: {
         analysis: input.text,
         planChangeNeeded: input.planChangeNeeded,
         planChangeScope: input.planChangeScope,
+        sources: [...(input.sources ?? [])],
         updatedAt: now,
       },
     })

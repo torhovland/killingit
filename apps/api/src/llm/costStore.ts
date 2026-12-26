@@ -7,7 +7,7 @@ import type {
 } from "@killingit/shared";
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { llmCalls, llmModels } from "../db/schema.js";
+import { llmCalls, llmCostDaily, llmModels } from "../db/schema.js";
 
 /** One stored call, reduced to the fields the cost aggregation needs. */
 export interface LlmCostCallRow {
@@ -18,6 +18,18 @@ export interface LlmCostCallRow {
   model: string;
   usage: LlmCallUsage | null;
   metadata: LlmCallMetadata;
+  /** The owning account, present when rolling rows up before pruning. */
+  userId?: number;
+}
+
+/** One rolled-up day of costs, preserved after prompt rows are pruned. */
+export interface LlmCostRollup {
+  userId: number;
+  day: string;
+  model: string;
+  kind: LlmPromptKind;
+  costUsd: number;
+  calls: number;
 }
 
 /** The catalog entry used for display names and fallback list prices. */
@@ -46,6 +58,7 @@ interface BucketAccumulator {
 function aggregateLlmCosts(
   calls: readonly LlmCostCallRow[],
   models: readonly LlmCostModelRow[],
+  rollups: readonly LlmCostRollup[] = [],
 ): LlmCostsResponse {
   const catalog = new Map(models.map((model) => [model.id, model]));
   const monthly = new Map<string, Map<string, BucketAccumulator>>();
@@ -74,6 +87,27 @@ function aggregateLlmCosts(
     });
   }
 
+  for (const rollup of rollups) {
+    const catalogEntry = catalog.get(rollup.model);
+    const label = catalogEntry?.name ?? rollup.model;
+    addCost(monthly, {
+      bucket: rollup.day.slice(0, 7),
+      model: rollup.model,
+      label,
+      kind: rollup.kind,
+      costUsd: rollup.costUsd,
+      calls: rollup.calls,
+    });
+    addCost(daily, {
+      bucket: rollup.day,
+      model: rollup.model,
+      label,
+      kind: rollup.kind,
+      costUsd: rollup.costUsd,
+      calls: rollup.calls,
+    });
+  }
+
   return {
     monthly: flatten(monthly),
     daily: flatten(daily),
@@ -82,7 +116,7 @@ function aggregateLlmCosts(
 
 /** The database-backed cost history for one account. */
 export async function loadLlmCosts(userId: number): Promise<LlmCostsResponse> {
-  const [calls, models] = await Promise.all([
+  const [calls, models, rollups] = await Promise.all([
     db
       .select({
         createdAt: llmCalls.createdAt,
@@ -101,9 +135,52 @@ export async function loadLlmCosts(userId: number): Promise<LlmCostsResponse> {
         completionPricePerMillion: llmModels.completionPricePerMillion,
       })
       .from(llmModels),
+    db
+      .select({
+        userId: llmCostDaily.userId,
+        day: llmCostDaily.day,
+        model: llmCostDaily.model,
+        kind: llmCostDaily.kind,
+        costUsd: llmCostDaily.costUsd,
+        calls: llmCostDaily.calls,
+      })
+      .from(llmCostDaily)
+      .where(eq(llmCostDaily.userId, userId)),
   ]);
 
-  return aggregateLlmCosts(calls, models);
+  return aggregateLlmCosts(calls, models, rollups);
+}
+
+/**
+ * Groups prompt-log rows into daily cost totals before their prompts are
+ * deleted, using the same routed model and pricing as the live cost view.
+ */
+export function rollUpLlmCosts(
+  calls: readonly LlmCostCallRow[],
+  models: readonly LlmCostModelRow[],
+): LlmCostRollup[] {
+  const catalog = new Map(models.map((model) => [model.id, model]));
+  const groups = new Map<string, LlmCostRollup>();
+  for (const call of calls) {
+    const routed = responseModel(call.metadata) ?? call.model;
+    const catalogEntry = catalog.get(routed) ?? catalog.get(call.model);
+    const model = catalogEntry?.id ?? routed;
+    const userId = call.userId ?? 0;
+    const day = dayKey(call.createdAt);
+    const key = `${userId}\u0000${day}\u0000${model}\u0000${call.kind}`;
+    const existing = groups.get(key) ?? {
+      userId,
+      day,
+      model,
+      kind: call.kind,
+      costUsd: 0,
+      calls: 0,
+    };
+    existing.costUsd += callCostUsd(call.usage, catalogEntry);
+    existing.calls += 1;
+    groups.set(key, existing);
+  }
+  return [...groups.values()];
 }
 
 /** The concrete model OpenRouter routed to, when the log recorded it. */
@@ -145,6 +222,8 @@ interface CostEntry {
   label: string;
   kind: LlmPromptKind;
   costUsd: number;
+  /** Defaults to one call for a live prompt row. */
+  calls?: number;
 }
 
 function addCost(
@@ -164,7 +243,7 @@ function addCost(
     calls: 0,
   };
   accumulator.costUsd += entry.costUsd;
-  accumulator.calls += 1;
+  accumulator.calls += entry.calls ?? 1;
   bySeries.set(key, accumulator);
   buckets.set(entry.bucket, bySeries);
 }

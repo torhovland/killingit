@@ -63,6 +63,10 @@ const activityLapSchema = z.object({
 
 export type ActivityLap = z.infer<typeof activityLapSchema>;
 
+/** Where a stored activity came from. */
+const activitySourceSchema = z.enum(["garmin", "upload", "manual"]);
+export type ActivitySource = z.infer<typeof activitySourceSchema>;
+
 /**
  * A normalized, minimal summary of an activity from any data source (currently
  * Garmin; a future source maps into the same shape). Only the fields the
@@ -110,6 +114,10 @@ export const activitySummarySchema = z.object({
    * when the source recorded none, which is different from an empty list.
    */
   laps: z.array(activityLapSchema).optional(),
+  /** Where the activity came from, when the API includes provenance. */
+  source: activitySourceSchema.optional(),
+  /** The recording device model, or null/absent when unknown. */
+  deviceModel: z.string().trim().min(1).nullable().optional(),
 });
 
 export type ActivitySummary = z.infer<typeof activitySummarySchema>;

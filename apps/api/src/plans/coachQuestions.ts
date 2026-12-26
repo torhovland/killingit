@@ -1,4 +1,4 @@
-import type { CoachQuestion } from "@killingit/shared";
+import type { AiInputSource, CoachQuestion } from "@killingit/shared";
 import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { coachQuestions, type CoachQuestionRow } from "../db/schema.js";
@@ -37,6 +37,8 @@ export interface SaveCoachQuestionsInput {
   target?: string;
   model: string;
   sourceKind: CoachQuestionSourceKind;
+  /** The input sources the question was generated from. */
+  sources?: readonly AiInputSource[] | undefined;
 }
 
 /**
@@ -77,6 +79,7 @@ export async function saveCoachQuestions(
           target: input.target ?? null,
           sourceKind: input.sourceKind,
           model: input.model,
+          sources: [...(input.sources ?? [])],
           updatedAt: new Date(),
         })
         .where(eq(coachQuestions.id, pending.id));
@@ -98,6 +101,7 @@ export async function saveCoachQuestions(
       target: input.target ?? null,
       sourceKind: input.sourceKind,
       model: input.model,
+      sources: [...(input.sources ?? [])],
     });
   });
 }

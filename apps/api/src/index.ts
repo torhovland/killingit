@@ -124,7 +124,7 @@ export function createApp(options: AppDependencies = {}): Hono {
 
   // /api/me returns the account already resolved by the middleware and owns
   // its own settings updates and deletion.
-  api.route("/me", createMeRoute(deps.userStore));
+  api.route("/me", createMeRoute(deps));
 
   // Athlete-facing questionnaire. Answers are scoped to the signed-in account
   // and gate the coaching dashboard until every active question is resolved.

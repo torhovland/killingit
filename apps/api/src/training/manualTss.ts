@@ -18,6 +18,7 @@ import {
   TSS_ESTIMATE_GUIDE,
 } from "../llm/promptRules.js";
 import type { CompletionCredentials } from "../llm/resilientCompletion.js";
+import { promptSources } from "../provenance/sources.js";
 import type { LlmProvider } from "../llm/openrouter.js";
 
 const manualTssSchema = z
@@ -91,6 +92,10 @@ export async function estimateManualActivityTss(
           questions: [result.coachQuestion],
           model: credentials.model,
           sourceKind: "manual_tss",
+          sources: promptSources({
+            thresholds: input.thresholds,
+            athleteAnswers: [input.details],
+          }),
         });
       } catch (err) {
         console.error("[manual-tss] could not store coach questions:", err);

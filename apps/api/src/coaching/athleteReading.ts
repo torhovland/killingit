@@ -341,6 +341,7 @@ export async function syncAthleteReading(input: {
         questions: [result.coachQuestion],
         model: input.credentials.model,
         sourceKind: "athlete_reading",
+        sources: ["athlete_text"],
       });
     } catch (err) {
       console.error("[athlete-reading] could not store a coach question:", err);

@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, it, mock } from "bun:test";
+import { useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { AuthState } from "../auth";
 
 const { SessionExpiredError } = await import("../auth/session");
@@ -55,6 +58,61 @@ describe("GarminSection", () => {
     expect(html).toContain("Disconnect Garmin");
     expect(html).toContain('data-testid="garmin-disconnect"');
     expect(html).not.toContain("Connect Garmin");
+  });
+
+  it("explains that synced data remains after disconnect and offers deletion", async () => {
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.includes("/api/garmin/data")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ deleted: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ connected: false, available: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    try {
+      function Harness() {
+        const [status, setStatus] = useState({
+          connected: true,
+          available: true,
+        });
+        return <GarminSection status={status} onStatusChanged={setStatus} />;
+      }
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      await user.click(screen.getByTestId("garmin-disconnect"));
+      expect(
+        await screen.findByTestId("garmin-disconnected-note"),
+      ).toBeDefined();
+      expect(
+        screen.getByTestId("garmin-disconnected-note").textContent,
+      ).toContain("remain until you delete them");
+
+      await user.click(screen.getByTestId("garmin-delete-data"));
+      await user.click(screen.getByTestId("garmin-delete-data-dialog-confirm"));
+
+      expect(await screen.findByText(/Garmin data deleted/)).toBeDefined();
+      expect(calls).toContain("DELETE /api/garmin/data");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("explains synthetic data when Garmin is unavailable in this environment", () => {

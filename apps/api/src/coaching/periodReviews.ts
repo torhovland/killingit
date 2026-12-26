@@ -25,6 +25,7 @@ import {
 import { PERIOD_REVIEW_PROMPT_VERSION } from "../llm/periodReviewPrompt.js";
 import type { LlmProvider } from "../llm/openrouter.js";
 import type { AthleteAnswerContext } from "../llm/profileContext.js";
+import { promptSources } from "../provenance/sources.js";
 import { addDays } from "@killingit/shared";
 import { loadPeriodReview, savePeriodReview } from "../plans/periodReviews.js";
 import { applyCompletedDays } from "../plans/week.js";
@@ -111,6 +112,16 @@ async function capturePeriodReview(
       summary,
       model: input.model,
       promptVersion: PERIOD_REVIEW_PROMPT_VERSION,
+      sources: promptSources({
+        athleteAnswers: input.athleteAnswers,
+        activities: input.activities,
+        manualActivities: input.manualActivities,
+        activityComments: input.activityComments,
+        weeklyNote: input.weeklyNote,
+        dailyHealth: input.dailyHealth,
+        events: input.events,
+        diet: input.diet,
+      }),
     });
     return {
       kind: period.kind,

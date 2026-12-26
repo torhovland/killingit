@@ -35,6 +35,9 @@ describe("PrivacyPolicyPage", () => {
     expect(html).toContain("localStorage");
     expect(html).toContain("Retention and account deletion");
     expect(html).toContain("delete your account from Settings");
+    expect(html).toContain("30 days");
+    expect(html).toContain("Delete Garmin data");
+    expect(html).toContain("JSON export");
     expect(html).toContain("Your rights");
     expect(html).toContain("github.com/torhovland/killingit");
   });

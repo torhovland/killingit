@@ -27,7 +27,8 @@ output rather than from a reproduction.
 
 ### Out of scope (deferred)
 
-- Retention pruning or a download/export action.
+- A download action for the prompt log (account export is covered by
+  `docs/specs/data-provenance-and-export.md`).
 - Filtering by user, type, or date range in the UI; the list shows the newest
   50 calls and refreshes on demand.
 - Logging the benchmark CLI. It runs without an account and is not part of the
@@ -108,8 +109,11 @@ model's context window at the time of the call (`context_length`), messages
 (jsonb), response, error, usage, metadata (jsonb), duration, creation time, and
 the time the provider settled (`completed_at`). `completed_at` is null while the
 call is in flight and when the process stopped before settling it. Rows are
-deleted with the account (`on delete cascade`). Prompt text can contain health
-and training details, so the table is read only through admin routes. See
+deleted with the account (`on delete cascade`). Prompt text is kept for 30
+days, then pruned automatically after its cost is rolled up into
+`llm_cost_daily`; see `docs/specs/data-provenance-and-export.md`. Prompt text
+can contain health and training details, so the table is read only through
+admin routes. See
 `docs/specs/llm-context-usage.md` for the window snapshot.
 
 The metadata column is typed by `LlmCallMetadata` in `packages/shared`, which

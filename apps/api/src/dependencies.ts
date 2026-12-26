@@ -25,6 +25,7 @@ import type { CredentialKeys } from "./crypto/credentials.js";
 import type { loadDietContext } from "./diet/context.js";
 import type { FoodEntryStore } from "./diet/store.js";
 import type { createMealPhotos } from "./diet/thumbnail.js";
+import type { deleteGarminData } from "./garmin/data.js";
 import type { loadAthleteEvents } from "./events/store.js";
 import type { GarminOAuthClient } from "./garmin/oauth.js";
 import type { processGarminPushEvents } from "./garmin/push/processor.js";
@@ -92,6 +93,7 @@ import type { QuestionSetStore } from "./questions/adminStore.js";
 import type { AdminLlmCallsDependencies } from "./routes/adminLlmCalls.js";
 import type { loadFitnessHistory } from "./training/history.js";
 import type { estimateManualActivityTss } from "./training/manualTss.js";
+import type { exportAccountData } from "./users/export.js";
 import type { UserStore } from "./users/store.js";
 import type { searchLocations } from "./weather/geocode.js";
 
@@ -114,6 +116,10 @@ export interface AppDependencies {
   answerStore?: QuestionAnswerStore | undefined;
   /** Pending survey adjustments, injectable for DB-free plan route tests. */
   coachingSurveyAdjustments?: CoachingSurveyAdjustmentStore | undefined;
+  /** Account data export, injectable for DB-free route tests. */
+  exportAccountData?: typeof exportAccountData | undefined;
+  /** Garmin-sourced data deletion, injectable for DB-free route tests. */
+  deleteGarminData?: typeof deleteGarminData | undefined;
   /** Stored coach plan and generation progress, injectable for route tests. */
   planStore?: PlanStore | undefined;
   generationStore?: PlanGenerationStore | undefined;

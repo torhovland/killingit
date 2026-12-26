@@ -1,4 +1,5 @@
 import { createApp } from "./index.js";
+import { pruneLlmCalls, startLlmCallRetention } from "./llm/retention.js";
 
 // Load local environment for `bun run dev`. Bun does not auto-load dotenv
 // files (unlike Vite/Node --env-file). Anchor at the repo root (three levels
@@ -22,6 +23,7 @@ function loadLocalEnvironment(): void {
 loadLocalEnvironment();
 
 const app = createApp();
+startLlmCallRetention({ prune: () => pruneLlmCalls() });
 
 export default {
   port: Number(process.env.PORT ?? 3001),

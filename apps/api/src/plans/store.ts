@@ -1,5 +1,6 @@
 import {
   coachPlanSchema,
+  type AiInputSource,
   type CoachPlan,
   type PlanGenerationStatus,
 } from "@killingit/shared";
@@ -42,6 +43,8 @@ export interface PlanSaveInput {
   coachingInputsUpdatedAt: Date | null;
   /** Newest activity analysis included in this plan. */
   activitiesUpdatedAt: Date | null;
+  /** The input sources this plan used, for provenance queries. */
+  sources?: readonly AiInputSource[] | undefined;
   /** When supplied, the plan is written only while this run owns the row. */
   runId?: string;
 }
@@ -150,6 +153,7 @@ export const dbPlanStore: PlanStore = {
     answersUpdatedAt,
     coachingInputsUpdatedAt,
     activitiesUpdatedAt,
+    sources,
     runId,
   }) {
     const now = new Date();
@@ -162,6 +166,7 @@ export const dbPlanStore: PlanStore = {
       nextWeek: plan.nextWeek,
       nextBlock: plan.nextBlock,
       diet: plan.diet,
+      sources: [...(sources ?? [])],
       dayDate: plan.today.date,
       weekStartDate: plan.week.startDate,
       blockStartDate: plan.block.startDate,

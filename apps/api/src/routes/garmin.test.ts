@@ -176,6 +176,7 @@ interface AppOptions {
   oauthClient?: GarminOAuthClient | null;
   processEvents?: typeof processGarminPushEvents;
   webhookToken?: string | null;
+  deleteGarminData?: (userId: number) => Promise<void>;
 }
 
 function makeApp(options: AppOptions = {}) {
@@ -194,6 +195,7 @@ function makeApp(options: AppOptions = {}) {
         ? "test-webhook-token"
         : options.webhookToken,
     processGarminPushEvents: processEvents,
+    deleteGarminData: options.deleteGarminData,
     now: () => new Date("2026-12-26T12:00:00Z"),
   });
   return { app, store, pushStore, processEvents };
@@ -510,6 +512,24 @@ describe("Garmin OAuth routes", () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  it("deletes Garmin-sourced data for the signed-in account on request", async () => {
+    const deletedUsers: number[] = [];
+    const { app } = makeApp({
+      deleteGarminData: (userId) => {
+        deletedUsers.push(userId);
+        return Promise.resolve();
+      },
+    });
+
+    const res = await app.fetch(
+      request("/garmin/data", "athlete-1", { method: "DELETE" }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(deletedUsers).toEqual([1]);
   });
 });
 
