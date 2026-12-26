@@ -25,10 +25,11 @@ page and the signed-in app.
    `/privacy` through the History API, with the real `href` so opening it in a
    new tab still works.
 4. Policy content covering the data Killing It stores, why it is used, the
-   third-party services and processors involved, browser storage, retention
-   and account deletion, security, athlete rights, changes and contact. The
-   training data includes uploaded FIT activity files, whose parsed activity
-   data is stored while the raw file itself is not kept.
+   separate AI-processing consent and its withdrawal, the third-party services
+   and processors involved, browser storage, retention and account deletion,
+   security, athlete rights, changes and contact. The training data includes
+   uploaded FIT activity files, whose parsed activity data is stored while the
+   raw file itself is not kept.
 5. `/privacy` uses the existing Cloudflare Pages SPA fallback and needs no API
    route, database schema or migration.
 
@@ -52,6 +53,10 @@ page and the signed-in app.
   of the policy, and the footer stays at the bottom of the page on short pages
   such as loading states.
 - The policy names the operator in the Contact section only.
+- A dedicated AI processing and consent section names OpenRouter and the
+  selected model provider, explains what is sent and why, and says consent is
+  optional, withdrawable in Settings, and not required for activities, the
+  calendar or fitness charts.
 - `PrivacyPolicyPage` is presentational and renders static semantic markup with
   the app's existing design tokens only.
 

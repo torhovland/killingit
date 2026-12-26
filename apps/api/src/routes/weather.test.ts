@@ -11,6 +11,7 @@ const userStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
   getById: () => Promise.resolve(null),

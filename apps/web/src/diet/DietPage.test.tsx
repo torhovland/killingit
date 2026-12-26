@@ -60,6 +60,13 @@ const ATHLETE = {
   timezone: "Europe/Oslo",
   location: null,
   dietAdvice: true,
+  aiConsent: {
+    version: "ai-2026-12-26-1",
+    consentedAt: "2026-12-26T10:00:00.000Z",
+    withdrawnAt: null,
+    current: true,
+    requiredVersion: "ai-2026-12-26-1",
+  },
 };
 
 const DAY_ONE = "2026-03-02";

@@ -11,6 +11,7 @@ function user(dietAdvice: boolean): StoredUser {
     timezone: null,
     location: null,
     dietAdvice,
+    aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
     createdAt: new Date(0),
   };
 }

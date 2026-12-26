@@ -1,5 +1,6 @@
 import "./setup.js";
 import { describe, expect, it } from "bun:test";
+import { AI_CONSENT_VERSION } from "@killingit/shared";
 import { db } from "../src/db/index.js";
 import { foodEntries, users } from "../src/db/schema.js";
 import { dbPlanGenerationStore, dbPlanStore } from "../src/plans/store.js";
@@ -62,6 +63,31 @@ describe("dbUserStore", () => {
     const stored = await db.select({ role: users.role }).from(users);
     expect(stored.some((row) => row.role === "admin")).toBe(false);
     expect(stored).toHaveLength(2);
+  });
+
+  it("stores AI consent version, time and withdrawal per account", async () => {
+    const user = await dbUserStore.ensureUser("auth0|consent-athlete");
+    expect(user.aiConsent).toEqual({
+      version: null,
+      consentedAt: null,
+      withdrawnAt: null,
+    });
+
+    const granted = await dbUserStore.updateSettings(user.sub, {
+      aiConsent: true,
+    });
+    expect(granted.aiConsent.version).toBe(AI_CONSENT_VERSION);
+    expect(granted.aiConsent.consentedAt).toBeInstanceOf(Date);
+    expect(granted.aiConsent.withdrawnAt).toBeNull();
+
+    const withdrawn = await dbUserStore.updateSettings(user.sub, {
+      aiConsent: false,
+    });
+    expect(withdrawn.aiConsent.version).toBe(AI_CONSENT_VERSION);
+    expect(withdrawn.aiConsent.consentedAt).toEqual(
+      granted.aiConsent.consentedAt,
+    );
+    expect(withdrawn.aiConsent.withdrawnAt).toBeInstanceOf(Date);
   });
 
   it("removes every row the account owns when it is deleted", async () => {

@@ -111,6 +111,14 @@ export const users = pgTable(
     // The athlete asked for diet advice: the dashboard shows the food log and
     // every coach prompt receives the meal context.
     dietAdvice: boolean("diet_advice").notNull().default(false),
+    // Separate consent for sending athlete data to an AI provider. The version
+    // pins the exact wording the athlete agreed to, the time records when, and
+    // withdrawal keeps that history while immediately blocking new calls.
+    aiConsentVersion: text("ai_consent_version"),
+    aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
+    aiConsentWithdrawnAt: timestamp("ai_consent_withdrawn_at", {
+      withTimezone: true,
+    }),
     ...timestamps,
   },
   (table) => [
@@ -118,6 +126,10 @@ export const users = pgTable(
     check(
       "users_location_check",
       sql`(${table.latitude} is null and ${table.longitude} is null) or (${table.latitude} is not null and ${table.longitude} is not null)`,
+    ),
+    check(
+      "users_ai_consent_check",
+      sql`(${table.aiConsentVersion} is null and ${table.aiConsentAt} is null) or (${table.aiConsentVersion} is not null and ${table.aiConsentAt} is not null)`,
     ),
   ],
 );

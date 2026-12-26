@@ -5,6 +5,7 @@ import {
 } from "@killingit/shared";
 import { z } from "zod";
 import { errorMessage } from "../lib/errorMessage.js";
+import { AiConsentRequiredError } from "../llm/aiConsent.js";
 import { completePlanJson } from "../llm/planCompletion.js";
 import { saveCoachQuestions } from "../plans/coachQuestions.js";
 import {
@@ -98,6 +99,9 @@ export async function estimateManualActivityTss(
     }
     return result.tss;
   } catch (err) {
+    if (err instanceof AiConsentRequiredError) {
+      return null;
+    }
     const detail = errorMessage(err);
     console.error(`[manual-tss] estimate failed: ${detail}`);
     return null;

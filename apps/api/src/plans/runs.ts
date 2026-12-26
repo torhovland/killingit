@@ -26,9 +26,17 @@ export function claimRun(userId: number): {
 }
 
 /** Stops the current run for a user before a newer run takes over. */
-function abortRun(userId: number): void {
-  activeRuns.get(userId)?.controller.abort();
+function abortRun(userId: number, reason?: unknown): void {
+  activeRuns.get(userId)?.controller.abort(reason);
   activeRuns.delete(userId);
+}
+
+/**
+ * Cancels the user's in-flight coach run, if any. Used when consent is
+ * withdrawn so the run stops before its next provider call or write.
+ */
+export function cancelRun(userId: number, reason?: unknown): void {
+  abortRun(userId, reason);
 }
 
 /**

@@ -261,6 +261,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
           timezone,
           location,
           dietAdvice: false,
+          aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
           createdAt: new Date(0),
         }),
       getById: (id) =>
@@ -271,6 +272,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
           timezone,
           location,
           dietAdvice: false,
+          aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
           createdAt: new Date(0),
         }),
       deleteUser: () => Promise.resolve(),
@@ -282,6 +284,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
           timezone: settings.timezone ?? null,
           location: settings.location ?? null,
           dietAdvice: false,
+          aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
           createdAt: new Date(0),
         }),
     },
