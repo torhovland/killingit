@@ -7,10 +7,14 @@ import type { AuthState } from "./auth";
 /**
  * A request init for {@link fetchJsonAuthed} and {@link requestParsed}. `json`
  * is serialised into the body and sent with a `content-type: application/json`
- * header unless the caller sets a content type. `body` is omitted so a call
- * site cannot send an unserialised body next to `json`.
+ * header unless the caller sets a content type. `formData` is sent as a
+ * multipart body and lets the browser set the boundary header. `body` is
+ * omitted so a call site cannot send an unserialised body next to them.
  */
-type JsonRequestInit = Omit<RequestInit, "body"> & { json?: unknown };
+type JsonRequestInit = Omit<RequestInit, "body"> & {
+  json?: unknown;
+  formData?: FormData;
+};
 
 /**
  * Fetch JSON, attaching a bearer token when authenticated. Takes an API path
@@ -55,7 +59,10 @@ function requestJson<T>(
   token: string | undefined,
   init: JsonRequestInit | undefined,
 ): Promise<T> {
-  const { json, ...rest } = init ?? {};
+  const { json, formData, ...rest } = init ?? {};
+  if (json !== undefined && formData !== undefined) {
+    throw new Error("Pass either json or formData, not both");
+  }
   const headers = new Headers(rest.headers);
   if (token) {
     headers.set("authorization", `Bearer ${token}`);
@@ -63,11 +70,17 @@ function requestJson<T>(
   if (json !== undefined && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
+  const body =
+    formData !== undefined
+      ? formData
+      : json === undefined
+        ? undefined
+        : JSON.stringify(json);
 
   return fetchJson<T>(url, {
     ...rest,
     headers: withApiVersion(headers),
-    ...(json === undefined ? {} : { body: JSON.stringify(json) }),
+    ...(body === undefined ? {} : { body }),
   });
 }
 

@@ -157,6 +157,35 @@ export const activitySchema = activitySummarySchema.extend({
 
 export type Activity = z.infer<typeof activitySchema>;
 
+/** One activity imported from an uploaded FIT file. */
+const importedActivityFileSchema = z.object({
+  filename: z.string().min(1),
+  id: z.number(),
+  name: z.string(),
+  type: z.string(),
+  startDate: z.string().datetime(),
+});
+
+export type ImportedActivityFile = z.infer<typeof importedActivityFileSchema>;
+
+/** One uploaded file that could not be imported, with the reason shown. */
+const rejectedActivityFileSchema = z.object({
+  filename: z.string().min(1),
+  message: z.string().min(1),
+});
+
+export type RejectedActivityFile = z.infer<typeof rejectedActivityFileSchema>;
+
+/** Response body of the FIT activity-file upload endpoint. */
+export const activityFileUploadResponseSchema = z.object({
+  imported: z.array(importedActivityFileSchema).default([]),
+  failed: z.array(rejectedActivityFileSchema).default([]),
+});
+
+export type ActivityFileUploadResponse = z.infer<
+  typeof activityFileUploadResponseSchema
+>;
+
 /**
  * Sports whose progress is normally read as pace rather than speed. Garmin
  * records speed for these too, but displays pace in Connect, so the app follows

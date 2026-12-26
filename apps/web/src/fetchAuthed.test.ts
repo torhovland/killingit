@@ -363,6 +363,27 @@ describe("requestParsed", () => {
     expect(captured[0]).not.toHaveProperty("json");
   });
 
+  it("sends a formData body without forcing a JSON content type", async () => {
+    stubFetch();
+    const auth = fakeAuth(() => Promise.resolve("test-token"));
+    const form = new FormData();
+    form.append("files", new File(["fit"], "old-ride.fit"));
+
+    await requestParsed(
+      "/api/coaching/activities/upload",
+      auth,
+      healthSchema,
+      "Uploading FIT files",
+      { method: "POST", formData: form },
+    );
+
+    const headers = captured[0]?.headers as Headers;
+    expect(headers.get("content-type")).toBeNull();
+    expect(headers.get("authorization")).toBe("Bearer test-token");
+    expect(captured[0]?.body).toBe(form);
+    expect(captured[0]).not.toHaveProperty("formData");
+  });
+
   it("passes the abort signal through to fetch", async () => {
     stubFetch();
     const auth = fakeAuth(() => Promise.resolve("test-token"));

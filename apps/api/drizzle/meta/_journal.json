@@ -484,6 +484,13 @@
       "when": 1798288367879,
       "tag": "0068_garmin_oauth_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798312197289,
+      "tag": "0069_nebulous_sumo",
+      "breakpoints": true
     }
   ]
 }

@@ -59,8 +59,9 @@ function PrivacyDataSections() {
             your Garmin Connect connection, synced activities and their metrics
             (such as dates, duration, distance, elevation, power, heart rate,
             cadence, speed, temperature, laps, strength sets, samples and GPS
-            routes), daily recovery and health metrics from Garmin, thresholds,
-            body measurements and manually entered activities.
+            routes), FIT activity files you upload and the activity data parsed
+            from them, daily recovery and health metrics from Garmin,
+            thresholds, body measurements and manually entered activities.
           </li>
           <li>
             <strong className="text-foreground">Coaching and diet:</strong>{" "}
@@ -87,11 +88,12 @@ function PrivacyDataSections() {
         </h2>
         <p className="text-base text-muted-foreground">
           We use your data to sign you in and keep your account secure, sync and
-          display your training, generate and revise your coaching plans, answer
-          your questions and analyse activities, log and assess meals when you
-          enable diet advice, add weather and daylight for your saved location,
-          and diagnose failures. Killing It does not sell your data, run
-          advertising, or use third-party analytics tools.
+          display your training, import uploaded activity files, generate and
+          revise your coaching plans, answer your questions and analyse
+          activities, log and assess meals when you enable diet advice, add
+          weather and daylight for your saved location, and diagnose failures.
+          Killing It does not sell your data, run advertising, or use
+          third-party analytics tools.
         </p>
       </section>
 
@@ -199,10 +201,12 @@ function PrivacyRightsSections() {
           permanently removes the app's records for you, including plans,
           activities, measurements, meals and photos, connection tokens and API
           keys, analyses, replies, reviews and LLM call logs, and signs you out.
-          The Auth0 identity remains with Auth0; signing in again creates a new,
-          empty account. Contact the operator if you also want the Auth0
-          identity removed. Infrastructure backups and provider logs may retain
-          copies for a limited period under the providers' own retention rules.
+          An uploaded FIT file is processed to extract its activity data and is
+          not kept as a separate stored file. The Auth0 identity remains with
+          Auth0; signing in again creates a new, empty account. Contact the
+          operator if you also want the Auth0 identity removed. Infrastructure
+          backups and provider logs may retain copies for a limited period under
+          the providers' own retention rules.
         </p>
       </section>
 

@@ -9,7 +9,10 @@ import type {
   deleteImportedActivity,
   deleteManualActivity,
 } from "./coaching/deletions.js";
-import type { loadStoredActivityFeed } from "./coaching/activityStore.js";
+import type {
+  loadStoredActivityFeed,
+  recordUploadedActivity,
+} from "./coaching/activityStore.js";
 import type {
   answerCoachingQuestion,
   replyToCoachQuestion,
@@ -153,6 +156,8 @@ export interface AppDependencies {
   /** Stored food log for the coaching and plan prompts. */
   loadDiet?: typeof loadDietContext | undefined;
   loadStoredFeed?: typeof loadStoredActivityFeed | undefined;
+  /** Stores one activity decoded from an uploaded FIT file. */
+  recordUploadedActivity?: typeof recordUploadedActivity | undefined;
   /** Injectable for route tests; defaults to the stored activity feedback. */
   loadActivityFeedback?: typeof loadActivityFeedback | undefined;
   loadActivityTrainingLoads?: typeof loadUserActivityTrainingLoads | undefined;

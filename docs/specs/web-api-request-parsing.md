@@ -61,14 +61,16 @@ already-aborted signal stops the bearer-token read and the one-shot 401 refresh
 from starting. Resource loads use it through
 `docs/specs/web-api-resource-hook.md`.
 
-Both helpers take a JSON request init: its `json` field becomes the request
-body, serialised with `JSON.stringify` and sent with a
+Both helpers take a JSON or multipart request init: a `json` field becomes the
+request body, serialised with `JSON.stringify` and sent with a
 `content-type: application/json` header unless the caller supplied a content
-type of their own. `body` is not part of that init type, so a call site cannot
-repeat the header-and-stringify pair or hand over an unserialised body. The
-remaining init fields, including caller headers and `init.signal`, are forwarded
-unchanged, the one-shot 401 retry re-sends the same serialised body, and the
-`json` key itself never reaches `fetch`.
+type of their own. A `formData` field is sent as the raw multipart body and
+leaves the boundary header to the browser; passing both is refused. `body` is
+not part of that init type, so a call site cannot repeat the
+header-and-stringify pair or hand over an unserialised body. The remaining init
+fields, including caller headers and `init.signal`, are forwarded unchanged, the
+one-shot 401 retry re-sends the same body, and the `json` or `formData` key
+itself never reaches `fetch`.
 
 ## Acceptance criteria
 

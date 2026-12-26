@@ -1,9 +1,11 @@
 import { useEffect } from "react";
+import { ActivityFileUpload } from "./ActivityFileUpload";
 import { ActivityList } from "./ActivityList";
 import { useAppStatus } from "../AppStatus";
 import { useAuth } from "../auth";
 import { ManualActivityForm } from "./ManualActivityForm";
 import { ManualActivityList } from "./ManualActivityList";
+import { useActivityUpload } from "./useActivityUpload";
 import { useNavigate } from "../navigation";
 import { SubmitButton } from "../SubmitButton";
 import { useTimeZone } from "../TimeZoneContext";
@@ -28,6 +30,7 @@ export function ActivitiesPage() {
   // feed object is rebuilt on every render.
   const { loadAnalyses } = feed;
   const manual = useManualActivities(auth, timeZone, feed.loadCached);
+  const upload = useActivityUpload(auth, timeZone, feed.loadAnalyses);
 
   useEffect(() => {
     setStatus("activities-page", feed.syncing ? "syncing" : null);
@@ -106,6 +109,13 @@ export function ActivitiesPage() {
             </Button>
           </div>
         )}
+
+      <ActivityFileUpload
+        uploading={upload.uploading}
+        error={upload.error}
+        result={upload.result}
+        onFiles={(files) => void upload.upload(files)}
+      />
 
       <ManualActivityForm
         editing={manual.editing !== null}
