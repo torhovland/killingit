@@ -191,5 +191,5 @@ the report are committed.
   that schema. It refuses any database name that does not end in `_season_sim`.
 - The model key comes from `BENCHMARK_OPENROUTER_API_KEY`; no account key is
   stored for the simulated athlete.
-- The harness never calls the Garmin sidecar. Activities are injected through
-  the same loader seam the app already exposes for tests and benchmarks.
+- The harness never calls Garmin. Activities are injected through the same
+  loader seam the app already exposes for tests and benchmarks.

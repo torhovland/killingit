@@ -89,7 +89,7 @@ did not expect; it carries no structured context to show.
 
 That default is for a failure without a code of its own. An upstream failure
 carries its own code where its status alone would be misleading, such as
-`garmin_auth_failed` on a `422`; see below.
+`llm_key_invalid` on a `422`; see below.
 
 A validation failure from the `zValidator` wrapper uses `validation_failed`
 with `400`, matching the library's existing status.
@@ -117,22 +117,18 @@ reserved for a request without a usable app session, so a client's renew-and-
 retry never fires for a broken connection. Those failures answer a `4xx` with
 their own code instead. See ADR 0036.
 
-| Failure                                         | Status                          | Code                   |
-| ----------------------------------------------- | ------------------------------- | ---------------------- |
-| `GarminAuthError`                               | `422`                           | `garmin_auth_failed`   |
-| `GarminNotConnectedError`                       | `409`                           | `garmin_not_connected` |
-| `LlmAuthError`                                  | `422`                           | `llm_key_invalid`      |
-| `GarminSidecarError`, `LlmProviderError`        | the status it carries, else 503 | its status's code      |
-| `GarminCredentialsError`, `LlmCredentialsError` | `503`                           | `service_unavailable`  |
+| Failure               | Status                          | Code                  |
+| --------------------- | ------------------------------- | --------------------- |
+| `GarminOAuthError`    | the status it carries, else 502 | its status's code     |
+| `LlmAuthError`        | `422`                           | `llm_key_invalid`     |
+| `LlmProviderError`    | the status it carries, else 503 | its status's code     |
+| `LlmCredentialsError` | `503`                           | `service_unavailable` |
 
-A provider that reports a status of its own keeps it, so the Garmin sidecar's
-`403` (MFA required), `429` (rate limit) and `502` (gateway) reach the client
-unchanged, an OpenRouter `429` (per-minute rate limit or free-model daily cap)
-stays `too_many_requests`, and an OpenRouter `402` (insufficient credits) is not
-folded into a generic service failure. The sidecar reports a Garmin login
-rejection as `401` towards the API; the API turns that into the `422` above,
-because the rejected credential is the athlete's connection, not the caller's
-session.
+A provider that reports a status of its own keeps it, so an OpenRouter `429`
+(per-minute rate limit or free-model daily cap) stays `too_many_requests`, and
+an OpenRouter `402` (insufficient credits) is not folded into a generic service
+failure. A Garmin OAuth failure is a service failure at the connection boundary
+and never reports `401` for the athlete's app session.
 
 ## Athlete-facing text
 
@@ -166,10 +162,9 @@ logs the failure itself uses the pure `athleteFacingMessage(err, fallback)`.
    body's text.
 4. `ApiError` carries the response `code` and `details` for callers that want
    to branch on them.
-5. A third-party credential or connection failure answers a `4xx` with its own
-   code (`garmin_not_connected`, `garmin_auth_failed`, `llm_key_invalid`) and
-   never `401`, so the web client's renew-and-retry runs only for a missing or
-   expired session.
+5. A third-party credential or connection failure answers a non-`401` status
+   with its own code (`llm_key_invalid` for a rejected OpenRouter key), so the
+   web client's renew-and-retry runs only for a missing or expired session.
 6. A message an athlete sees outside the error contract is the failure's own
    message only when the error is athlete-facing; any other failure is logged
    and replaced with the caller's generic sentence.

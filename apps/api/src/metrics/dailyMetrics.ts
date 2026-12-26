@@ -6,7 +6,10 @@ import {
 } from "@killingit/shared";
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { athleteDailyMetrics, garminDailySync } from "../db/schema.js";
+import { athleteDailyMetrics } from "../db/schema.js";
+
+/** Days of daily health history shown to the coach and the Fitness page. */
+export const DAILY_HEALTH_WINDOW_DAYS = 42;
 
 const DAILY_HEALTH_METRIC_SET = new Set<string>(DAILY_HEALTH_METRIC_KEYS);
 
@@ -55,40 +58,6 @@ export async function recordGarminDailyMetrics(
         updatedAt: now,
       },
     });
-}
-
-/**
- * Marks one day as fetched. The watermark is written only after its values are
- * stored, so a failed or rate-limited day is retried on the next pass.
- */
-export async function markGarminDailySynced(
-  userId: number,
-  date: string,
-): Promise<void> {
-  await db
-    .insert(garminDailySync)
-    .values({ userId, date, syncedAt: new Date() })
-    .onConflictDoUpdate({
-      target: [garminDailySync.userId, garminDailySync.date],
-      set: { syncedAt: new Date() },
-    });
-}
-
-/** Loads the dates already fetched for a user at or after `fromDate`. */
-export async function loadGarminDailySyncDates(
-  userId: number,
-  fromDate: string,
-): Promise<Set<string>> {
-  const rows = await db
-    .select({ date: garminDailySync.date })
-    .from(garminDailySync)
-    .where(
-      and(
-        eq(garminDailySync.userId, userId),
-        gte(garminDailySync.date, fromDate),
-      ),
-    );
-  return new Set(rows.map((row) => row.date));
 }
 
 /**

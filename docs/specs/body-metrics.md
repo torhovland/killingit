@@ -22,8 +22,8 @@ days that the stored plan covers.
    day.
 2. A source column distinguishing athlete-provided (`user`), Garmin-synced
    (`garmin`), and coach-estimated (`coach`) values.
-3. A Garmin sidecar `/metrics` endpoint and API sync for body weight, body-fat
-   percentage, and historic cycling FTP.
+3. Garmin `bodyComps` push summaries mapped into body weight and body-fat
+   percentage (the separate historic cycling FTP pull is no longer used).
 4. Seeding the FTP series from the profile and dated athlete text that the
    coach reads, so existing accounts keep working.
 5. Persisting every weekly FTP estimate from plan generation and every
@@ -69,29 +69,20 @@ coach FTP point after D is deleted; athlete measurements are never deleted.
 
 ## Behaviour
 
-### Garmin sync
+### Garmin push
 
-- The sidecar's `POST /metrics` logs in with the same token store as `/sync` and
-  calls `get_body_composition` and `get_functional_threshold_power_range` over
-  the same 42-day window.
-- Each weigh-in is normalized to `{ date, weightKg?, bodyFatPercent? }`.
-  Weights reported in pounds or grams are converted to kilograms; a
-  body-fat value below 1 is treated as a fraction and converted to percent.
-  Samples without a usable date or value are skipped.
-- The historic cycling FTP is normalized to `{ date, watts }` from Garmin's
-  `functionalThresholdPower` records. A failed FTP fetch leaves the body
-  measurements intact.
-- The API stores body values with source `garmin`; FTP samples are also stored
-  with source `garmin` so a newer coach estimate never deletes them. One sync
-  writes each table with one statement: the stored day is kept when the athlete
-  already supplied it, and the conflict branch checks that instead of reading
-  the day before writing. A failed metrics sync is logged and never fails the
-  activity feed.
-- `GET /api/garmin/activities` and the activity feed both refresh the body
-  values and historic FTP through the shared fail-open
-  `syncGarminSupplements` pass, dated by the athlete's local calendar day. Both
-  start it in the background, so a slow pass never holds their response and its
-  failure is logged, never returned; see ADR 0039.
+- Garmin delivers `bodyComps` summaries to the push webhook. Each summary is
+  normalized to `{ date, weightKg?, bodyFatPercent? }`, converting grams to
+  kilograms and validating percentages.
+- The API stores body values with source `garmin` through
+  `recordGarminBodyMetrics`; a day the athlete supplied by hand keeps its
+  value, and the database conflict branch decides precedence without a read of
+  the stored day first.
+- A processed queue event is acknowledged before mapping; a failed mapping is
+  retried from the inbox and never fails the activity feed.
+- The historic cycling FTP pull is gone with the old sidecar; stored FTP
+  measurements and coach/user estimates continue to live in
+  `athlete_thresholds`.
 
 ### FTP series
 
@@ -181,7 +172,7 @@ The coach reads them from the athlete's own words:
 ## API impact
 
 - `GET /api/fitness` response adds the optional-with-default `body` object.
-- Garmin sidecar `POST /metrics`.
+- Garmin `bodyComps` push summaries into `athlete_metrics`.
 - Plan response schemas gain `bodyMetrics` (default `[]`), and
   `coachPlanSchema` carries it as an optional array.
   `coachAnalysisResultSchema` (`apps/api/src/llm/coachResult.ts`) gains
@@ -213,7 +204,7 @@ The coach reads them from the athlete's own words:
 8. A weigh-in the athlete mentions in an activity comment is stored on the
    activity's date as a `user` point, and a later Garmin value on that day is
    not overwritten.
-9. Typecheck, lint, format, unit tests, and the Garmin sidecar tests pass.
+9. Typecheck, lint, format, and unit tests pass.
 
 ## Testing
 
@@ -224,6 +215,5 @@ The coach reads them from the athlete's own words:
 - Reading tests for the storage, one-value-per-date merge, future-date filtering,
   and the fail-open paths.
 - History tests for interpolated body series and the empty case.
-- Garmin sidecar tests for body-composition normalization, unit conversion, and
-  the metrics sync.
+- Push mapping tests for body-composition unit conversion and validation.
 - Web tests for the chart's presence, lines, and hidden states.

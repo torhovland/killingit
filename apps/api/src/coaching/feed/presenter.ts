@@ -140,23 +140,6 @@ export function withStoredAnalysis(
   };
 }
 
-/**
- * An activity shown before an LLM has been configured. It carries no feedback:
- * `assembleFeed` overlays the athlete's stored feedback with
- * `withActivityFeedback`, so a freshly synced activity starts empty.
- */
-export function withoutAnalysis(activity: Activity): AnalyzedActivity {
-  return {
-    ...summarizeActivity(activity),
-    analysis: null,
-    analysisError: null,
-    programAnalysis: null,
-    comment: null,
-    coachReply: null,
-    reviewed: false,
-  };
-}
-
 /** Shows a failed analysis on the card without losing stored feedback. */
 export function failedAnalysis(
   activity: Activity,

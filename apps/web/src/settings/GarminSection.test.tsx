@@ -25,24 +25,48 @@ afterAll(() => {
 const { GarminSection } = await import("./GarminSection");
 
 describe("GarminSection", () => {
-  it("shows the credential form when Garmin is not connected", () => {
+  it("offers Connect Garmin with an explanation and privacy link", () => {
     const html = renderToStaticMarkup(
-      <GarminSection connected={false} onConnected={() => undefined} />,
+      <GarminSection
+        status={{ connected: false, available: true }}
+        onStatusChanged={() => undefined}
+      />,
     );
 
     expect(html).toContain("Connect Garmin");
-    expect(html).toContain('data-testid="garmin-credentials-form"');
-    expect(html).toContain("Save");
+    expect(html).toContain('data-testid="garmin-connect-button"');
+    expect(html).toContain("Garmin Connect Developer Program");
+    expect(html).toContain("We do not receive or store your Garmin password");
+    expect(html).toContain('href="/privacy"');
+    expect(html).not.toContain("Garmin email");
+    expect(html).not.toContain('type="password"');
+    expect(html).not.toContain("garmin-credentials-form");
   });
 
-  it("offers an update action when Garmin is already connected", () => {
+  it("offers Disconnect Garmin when connected", () => {
     const html = renderToStaticMarkup(
-      <GarminSection connected={true} onConnected={() => undefined} />,
+      <GarminSection
+        status={{ connected: true, available: true }}
+        onStatusChanged={() => undefined}
+      />,
     );
 
     expect(html).toContain("Garmin connected");
-    expect(html).toContain("Update Garmin credentials");
-    expect(html).toContain('data-testid="garmin-edit-credentials"');
-    expect(html).not.toContain('data-testid="garmin-credentials-form"');
+    expect(html).toContain("Disconnect Garmin");
+    expect(html).toContain('data-testid="garmin-disconnect"');
+    expect(html).not.toContain("Connect Garmin");
+  });
+
+  it("explains synthetic data when Garmin is unavailable in this environment", () => {
+    const html = renderToStaticMarkup(
+      <GarminSection
+        status={{ connected: false, available: false }}
+        onStatusChanged={() => undefined}
+      />,
+    );
+
+    expect(html).toContain('data-testid="garmin-unavailable"');
+    expect(html).toContain("synthetic activity data");
+    expect(html).not.toContain('data-testid="garmin-connect-button"');
   });
 });

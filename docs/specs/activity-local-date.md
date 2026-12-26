@@ -10,7 +10,7 @@
 ## Goal
 
 An activity's `startDate` is an ISO UTC instant (`packages/shared/src/activity.ts`;
-the Garmin sidecar prefers `startTimeGMT`). Every place that turns it into a day
+the Garmin push mapper converts `startTimeInSeconds` to UTC). Every place that turns it into a day
 used to take its first ten characters, which is the UTC date. A ride that starts
 at 23:30 in `America/Los_Angeles` is therefore counted on the next day, and a run
 that starts at 00:30 in `Asia/Tokyo` on the day before. Today's completion,

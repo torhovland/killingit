@@ -1,4 +1,4 @@
-const LAST_UPDATED = "25 December 2026";
+const LAST_UPDATED = "26 December 2026";
 
 const linkClass = "underline hover:no-underline";
 
@@ -123,7 +123,7 @@ function PrivacyDataSections() {
             </a>
             , which authorizes the app to sync your activities and health data.
             We do not receive or store your Garmin password; the connection
-            token is encrypted at rest before storage.
+            tokens are encrypted at rest before storage.
           </li>
           <li>
             <strong className="text-foreground">
@@ -151,9 +151,9 @@ function PrivacyDataSections() {
           </li>
           <li>
             <strong className="text-foreground">Hosting providers</strong>:
-            Google Cloud Run runs the API and Garmin sidecar, Neon hosts the
-            PostgreSQL database, Cloudflare Pages serves the web app, and Sentry
-            stores error reports. These providers process data on our behalf.
+            Google Cloud Run runs the API, Neon hosts the PostgreSQL database,
+            Cloudflare Pages serves the web app, and Sentry stores error
+            reports. These providers process data on our behalf.
           </li>
         </ul>
         <p className="text-base text-muted-foreground">

@@ -21,18 +21,13 @@ resolves the athlete's day, joins the account's shared analysis pass, and runs
 the phases below. The phases themselves live in `apps/api/src/coaching/feed/`,
 one module per concern (ADR 0037):
 
-- `feed/sync.ts` — `syncFeed` reads the stored history, syncs Garmin activities
-  with those ids so the sidecar skips their bulk detail calls, and starts the
-  supplementary body-metric and daily-health pass in the background, so the feed
-  answers as soon as the activities are stored; it then drops locally deleted
-  activities, merges the stored history, and persists only the sync window
-  before analysis. The stored history is read before anything is written (and
-  before Garmin is called), and a failed read aborts the sync: merging the sync
-  window with an empty history would hide every older activity and its coach
-  work. Activity rows are stored by `coaching/activityStore.ts`; see
-  `docs/specs/activity-store.md` and
-  `docs/specs/garmin-sync-known-activities.md`. The background pass is one per
-  account at a time and its failure is logged, never returned; see ADR 0039.
+- `coaching/activities.ts` drains the Garmin push inbox, loads the stored
+  activity feed (seeding synthetic data in a synthetic non-production
+  environment when the account has none), and hands the stored history to the
+  analysis phase. A failed stored-feed read keeps failing the feed instead of
+  returning an empty history. Activity rows are written by the push processor
+  through `coaching/activityStore.ts`; see `docs/specs/activity-store.md` and
+  `docs/specs/garmin-activity-integration.md`.
 - `feed/analysis.ts` — `loadAnalysisInputs` loads athlete feedback, the stored
   plan, daily health, body history and diet in parallel, then the training
   context; a training-context failure falls back to empty loads instead of
@@ -48,9 +43,8 @@ one module per concern (ADR 0037):
   analyses. The feed's `ActivityFeed` response shape and the helpers that build
   one activity's entry live here too, as do `withActivityLoad` and
   `loadUserActivityTrainingLoads`, which the feed and calendar routes use.
-- `feed/errors.ts` — the credential failures the feed raises itself,
-  `GarminCredentialsError` and `LlmCredentialsError`, and the code that turns a
-  failed credential read into them. The shared `UpstreamError` hierarchy stays
+- `feed/errors.ts` — the credential failure the feed raises itself,
+  `LlmCredentialsError`, and the code that turns a failed key read into it. The shared `UpstreamError` hierarchy stays
   in `http/errors.ts`, because every route answers with it (ADR 0035).
 
 The phase results are explicit objects (`SyncedFeed`, `AnalysisInputs`,
@@ -75,16 +69,15 @@ used by `loadDietContext`.
 ## Acceptance criteria
 
 - Every phase is a named function under roughly 80 lines.
-- `loadAnalyzedActivitiesOnce` reads as credentials → sync → inputs → daily LLM
-  client → analyse → assemble.
+- `loadAnalyzedActivitiesOnce` reads as process push inbox → stored feed →
+  inputs → daily LLM client → analyse → assemble.
 - The response shape, question handling, metric writes and log messages are
   unchanged.
 - Existing tests pass unchanged, and new tests cover the orchestrator's branches.
 - A failed read of the stored history aborts the sync, so the sync window is
   never written when the history could not be read first.
-- The sync phase starts the supplementary pass in the background, so a slow or
-  failing pass neither delays nor fails the feed, and one pass runs per account
-  at a time.
+- A failed push-inbox drain is logged and never prevents the stored feed from
+  loading.
 - No phase module imports the orchestrator, and the module split changes no
   behaviour: only the import paths and the test files' placement move.
 

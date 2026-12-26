@@ -8,24 +8,22 @@ speed/pace, cadence and elevation — so it can judge whether an interval or
 tempo session was actually executed as prescribed, and show that structure on
 the activity card.
 
-Today the sync keeps only the activity summary and a downsampled timeseries.
-Interval structure is therefore invisible to the coach unless it reverse
-engineers it from raw samples, and Garmin's own lap averages are never used.
+The official Garmin Activity Details push includes a `laps` list with each
+lap's start time and a downsampled timeseries; the app maps that list into the
+shared lap shape so interval structure reaches the coach and the activity card.
 
 ## Scope
 
-- Fetch Garmin's activity splits (laps) in the sidecar and normalize them into
-  a bounded `laps` array on the shared activity summary.
+- Map Garmin's Activity Details `laps` list into a bounded `laps` array on the
+  shared activity summary.
 - Feed lap averages to every prompt that answers the athlete about a recorded
   workout: activity analysis and the plan/reply context.
 - Show a collapsible per-lap table on the Activity card, next to the recorded
   samples table.
-- No database migration: activities are stored as JSON, so the new optional
-  field flows through the existing feed.
+- Stored on the activity row's existing `laps` JSONB column.
 
-Out of scope: Garmin's aggregate `fastestSplit_1000`/`fastestSplit_1609`
-summary fields (tracked separately in `garmin-activity-metrics.md`), and
-per-sample lap assignment.
+Out of scope: Garmin's aggregate fastest-split summary fields and per-sample
+lap assignment.
 
 ## Data model
 
@@ -52,42 +50,20 @@ export const activityLapSchema = z.object({
 `activitySummarySchema` gains `laps: z.array(activityLapSchema).optional()`.
 Absent means "no laps recorded", which is different from an empty list. A single
 lap only restates the whole activity, so it carries no interval structure: the
-sidecar normalizes it away and consumers ignore a one-element list.
+mapper drops it and consumers ignore a one-element list.
 
-## Sidecar mapping
+## Push mapping
 
-`Garmin.get_activity_splits(activity_id)` returns `{ "lapDTOs": [...] }`.
-`to_laps` maps each lap defensively, because field names vary by device and
-sport:
+`mapLaps` in `apps/api/src/garmin/push/mapping.ts` maps each documented
+Activity Details lap object's `startTimeInSeconds` to an ISO-8601 `startTime`
+and assigns a 1-based `index`. A single lap is the whole activity restated, so
+the list is attached only when at least two laps exist. Additional lap metrics
+remain optional on the shared `activityLapSchema`; the rebuilt activity keeps
+the stored lap details when a summary-only push arrives.
 
-| Normalized           | Garmin keys, first present wins                         |
-| -------------------- | ------------------------------------------------------- |
-| `index`              | `lapIndex`, `lap`; falls back to 1-based position       |
-| `type`               | `intensityType`, `lapType`                              |
-| `startTime`          | `startTimeGMT`, `startTimeLocal`                        |
-| `distance`           | `distance`                                              |
-| `movingTime`         | `movingDuration`                                        |
-| `elapsedTime`        | `duration`                                              |
-| `averageHeartRate`   | `averageHR`, `avgHR`                                    |
-| `maxHeartRate`       | `maxHR`                                                 |
-| `averagePower`       | `averagePower`, `avgPower`                              |
-| `maxPower`           | `maxPower`                                              |
-| `averageSpeed`       | `averageSpeed`, `averageMovingSpeed`, `avgSpeed`        |
-| `averageCadence`     | `averageBikeCadence`, `averageRunCadence`, `avgCadence` |
-| `totalElevationGain` | `elevationGain`                                         |
-
-Cadence follows the same rule as the samples. `averageBikeCadence` is pedalling
-rpm. `averageRunCadence` is what Garmin Connect displays: already total steps per
-minute for runs, jogs, walks and hikes, so it is never doubled. The legacy
-`avgCadence` is per-leg for those step-counted sports and is doubled, while for a
-ride it is already rpm. See `docs/specs/cadence-units.md` and ADR 0056.
-
-A lap with none of these values beyond its index is dropped, and the list is
-only attached when at least two laps remain: a single lap is the whole activity
-restated, not interval structure. The list is capped at `MAX_LAPS = 100` to
-bound the stored feed and the prompt. A failed splits fetch leaves the activity
-without laps (the same fail-open path as the timeseries), while a rate limit is
-re-raised.
+Cadence follows the shared display rule in `packages/shared/src/activity.ts`:
+samples use the channel for their sport and are never doubled by the app. See
+`docs/specs/cadence-units.md` and ADR 0056.
 
 ## Prompt rendering
 
@@ -109,14 +85,12 @@ context.
 
 ## Acceptance criteria
 
-1. A real-shaped `lapDTOs` payload maps to normalized laps, including aliases,
-   missing channels being omitted, and the 100-lap cap. A single-lap result is
-   treated as no laps.
-2. A failed splits request yields `laps` absent and does not fail the sync; a
-   rate limit is surfaced as 429.
+1. An Activity Details `laps` list maps to normalized laps; a single-lap result
+   is treated as no laps.
+2. A summary-only push preserves the stored laps on the activity row.
 3. The activity analysis prompt contains the lap table; the plan context
    contains a compact lap line.
 4. The Activity card shows a collapsible lap table when laps exist, and nothing
    when they do not.
-5. `bun run typecheck`, `bun run lint`, `bun run format`, `bun run test` and the
-   sidecar's pytest suite pass.
+5. `bun run typecheck`, `bun run lint`, `bun run format` and `bun run test`
+   pass.

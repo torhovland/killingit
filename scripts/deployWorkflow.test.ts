@@ -98,7 +98,7 @@ describe("deployed commit", () => {
     const deployCheckouts = allSteps(DEPLOY).filter(
       (step) => step.uses === "actions/checkout@v5",
     );
-    expect(deployCheckouts).toHaveLength(2);
+    expect(deployCheckouts).toHaveLength(1);
     for (const step of deployCheckouts) {
       expect(step.with?.ref).toBe(DEPLOY_SHA);
     }
@@ -136,11 +136,11 @@ describe("deployed commit", () => {
     expect(withoutFallback(ENVIRONMENT_TEXT)).not.toMatch(bareSha);
   });
 
-  it("tags both images with the deployed commit", () => {
+  it("tags the API image with the deployed commit", () => {
     const imageSteps = allSteps(DEPLOY).filter((step) =>
       step.run?.includes('echo "image='),
     );
-    expect(imageSteps).toHaveLength(2);
+    expect(imageSteps).toHaveLength(1);
     for (const step of imageSteps) {
       expect(step.run).toContain(DEPLOY_SHA);
     }
@@ -198,21 +198,17 @@ describe("CI gate", () => {
     expect(guard?.run).toContain('select(.conclusion == "success")');
   });
 
-  it("gates both image builds on the manual check", () => {
-    for (const jobId of ["build-and-push-api", "build-and-push-garmin"]) {
-      expect(DEPLOY.jobs[jobId]?.needs).toContain("verify-ci");
-    }
+  it("gates the image build on the manual check", () => {
+    expect(DEPLOY.jobs["build-and-push-api"]?.needs).toContain("verify-ci");
   });
 
   it("keeps the automatic deploy behind a successful CI run", () => {
     expect(DEPLOY.jobs["deploy-test"]?.if).toContain(
       "github.event.workflow_run.conclusion == 'success'",
     );
-    for (const jobId of ["build-and-push-api", "build-and-push-garmin"]) {
-      expect(DEPLOY.jobs[jobId]?.if).toContain(
-        "github.event.workflow_run.conclusion == 'success'",
-      );
-    }
+    expect(DEPLOY.jobs["build-and-push-api"]?.if).toContain(
+      "github.event.workflow_run.conclusion == 'success'",
+    );
   });
 
   it("keeps the production deploy dispatch-only", () => {
@@ -236,12 +232,9 @@ describe("CI gate", () => {
 });
 
 describe("reusable environment pipeline", () => {
-  it("is called by both environments after both images are built", () => {
+  it("is called by both environments after the API image is built", () => {
     for (const [, job] of callerJobs()) {
-      expect(job.needs).toEqual([
-        "build-and-push-api",
-        "build-and-push-garmin",
-      ]);
+      expect(job.needs).toEqual(["build-and-push-api"]);
     }
   });
 
@@ -290,39 +283,28 @@ describe("reusable environment pipeline", () => {
 
   it("deploys the API before it builds and publishes the web", () => {
     const migrate = stepIndex(ENVIRONMENT, "Run migrations");
-    const garmin = stepIndex(ENVIRONMENT, "Deploy Garmin sidecar");
-    const bind = stepIndex(ENVIRONMENT, "Allow the API to invoke");
     const api = stepIndex(ENVIRONMENT, "Deploy API to Cloud Run");
     const web = stepIndex(ENVIRONMENT, "Build web");
     const publish = stepIndex(ENVIRONMENT, "Publish to Cloudflare Pages");
 
-    for (const index of [migrate, garmin, bind, api, web, publish]) {
+    for (const index of [migrate, api, web, publish]) {
       expect(index).toBeGreaterThan(-1);
     }
-    expect(migrate).toBeLessThan(garmin);
-    expect(garmin).toBeLessThan(bind);
-    expect(bind).toBeLessThan(api);
+    expect(migrate).toBeLessThan(api);
     expect(api).toBeLessThan(web);
     expect(web).toBeLessThan(publish);
   });
 
-  it("deploys the images the build jobs pushed", () => {
+  it("deploys the image the build job pushed", () => {
     const deployApi = allSteps(ENVIRONMENT).find((step) =>
       step.name?.startsWith("Deploy API to Cloud Run"),
     );
-    const deployGarmin = allSteps(ENVIRONMENT).find((step) =>
-      step.name?.startsWith("Deploy Garmin sidecar"),
-    );
     expect(deployApi?.run).toContain("--image ${{ inputs.api_image }}");
-    expect(deployGarmin?.run).toContain("--image ${{ inputs.garmin_image }}");
 
     for (const job of Object.values(DEPLOY.jobs)) {
       if (job.uses === ENVIRONMENT_WORKFLOW) {
         expect(job.with?.api_image).toBe(
           "${{ needs.build-and-push-api.outputs.image }}",
-        );
-        expect(job.with?.garmin_image).toBe(
-          "${{ needs.build-and-push-garmin.outputs.image }}",
         );
       }
     }

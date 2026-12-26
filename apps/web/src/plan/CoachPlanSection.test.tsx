@@ -307,7 +307,7 @@ describe("CoachPlanSection", () => {
 
     expect(
       await screen.findByText(
-        "Connect Garmin and OpenRouter to generate your training plan.",
+        "Add an OpenRouter API key in Settings to generate your training plan.",
       ),
     ).toBeDefined();
     await waitFor(() =>

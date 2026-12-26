@@ -60,14 +60,6 @@ jobs:
       # an API bundle whose sources the image does not copy.
       - name: Build the API image
         run: docker build --file apps/api/Dockerfile --tag killingit-api:ci .
-      - name: Build the Garmin sidecar image
-        run: docker build --file services/garmin/Dockerfile --tag killingit-garmin:ci services/garmin
-      # The Dockerfile lists the runtime modules by name, so a module `app.py`
-      # imports but the list forgets builds green and fails on first request.
-      # Importing the app once proves every module resolves inside the image;
-      # starting the server stays the Cloud Run revision's job.
-      - name: Import the Garmin sidecar image
-        run: docker run --rm killingit-garmin:ci python -c "import app"
 
   test:
     name: Test
@@ -85,21 +77,6 @@ jobs:
           name: coverage-lcov
           path: coverage/lcov.info
           if-no-files-found: ignore
-
-  garmin:
-    name: Garmin sidecar
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v7
-        with:
-          # Match the python:3.12-slim image in services/garmin/Dockerfile.
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: services/garmin/requirements*.txt
-      # The same script a developer runs as `bun run check:garmin`, so the
-      # local and CI gates cannot drift apart.
-      - run: scripts/check-garmin.sh
 
   integration:
     name: Integration tests

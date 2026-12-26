@@ -23,13 +23,10 @@ import type { loadDietContext } from "./diet/context.js";
 import type { FoodEntryStore } from "./diet/store.js";
 import type { createMealPhotos } from "./diet/thumbnail.js";
 import type { loadAthleteEvents } from "./events/store.js";
-import type {
-  authenticateGarmin,
-  syncGarminActivities,
-} from "./garmin/client.js";
-import type { loadDecryptedGarminCredentials } from "./garmin/credentials.js";
-import type { loadCredentials, saveCredentials } from "./garmin/store.js";
-import type { syncGarminSupplements } from "./garmin/supplements.js";
+import type { GarminOAuthClient } from "./garmin/oauth.js";
+import type { processGarminPushEvents } from "./garmin/push/processor.js";
+import type { GarminPushStore } from "./garmin/push/events.js";
+import type { GarminStore } from "./garmin/store.js";
 import type { analyzeFood } from "./llm/foodAnalysis.js";
 import type { LlmClient } from "./llm/client.js";
 import type { loadLlmCosts } from "./llm/costStore.js";
@@ -214,14 +211,13 @@ export interface AppDependencies {
   adminLlmCalls?: AdminLlmCallsDependencies | undefined;
   /** Versioned athlete question set, injectable for admin route tests. */
   questionSetStore?: QuestionSetStore | undefined;
-  /** Garmin credentials, sidecar calls and clock, injectable for route tests. */
-  loadGarminCredentials?: typeof loadCredentials | undefined;
-  saveGarminCredentials?: typeof saveCredentials | undefined;
-  loadDecryptedGarminCredentials?:
-    typeof loadDecryptedGarminCredentials | undefined;
-  authenticateGarmin?: typeof authenticateGarmin | undefined;
-  syncGarminActivities?: typeof syncGarminActivities | undefined;
-  syncGarminSupplements?: typeof syncGarminSupplements | undefined;
+  /** Garmin OAuth, token stores and push processing, injectable for tests. */
+  garminOAuthClient?: GarminOAuthClient | null | undefined;
+  garminStore?: GarminStore | undefined;
+  garminPushStore?: GarminPushStore | undefined;
+  garminWebhookToken?: string | null | undefined;
+  garminCredentialsKey?: (() => Promise<CredentialKeys>) | undefined;
+  processGarminPushEvents?: typeof processGarminPushEvents | undefined;
   /** The app clock, injectable for tests that pin the athlete's local day. */
   now?: (() => Date) | undefined;
   /** LLM settings, cost history, catalog and provider, injectable for tests. */

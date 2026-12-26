@@ -1,15 +1,35 @@
-import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
-import type { Activity, AnalyzedActivity } from "@killingit/shared";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 import { credentialsKeyFromEnv, decrypt } from "../crypto/credentials.js";
-import type { GarminCredentials } from "../garmin/client.js";
-import { GarminSidecarError, type SyncTransport } from "../garmin/client.js";
-import type { EncryptedCredentials } from "../garmin/store.js";
-import type { AppDependencies } from "../dependencies.js";
+import type { GarminOAuthClient } from "../garmin/oauth.js";
+import {
+  generatePkcePair,
+  GarminOAuthClient as OAuthClient,
+  hashOAuthState,
+} from "../garmin/oauth.js";
+import type {
+  GarminPushEventInput,
+  GarminPushStore,
+} from "../garmin/push/events.js";
+import type { processGarminPushEvents } from "../garmin/push/processor.js";
+import type {
+  GarminOAuthStateInput,
+  GarminStore,
+  StoredGarminConnection,
+} from "../garmin/store.js";
 import { createApp } from "../index.js";
-import type { UserStore } from "../users/store.js";
 import { apiRequest } from "../testFixtures/request.js";
+import type { UserStore } from "../users/store.js";
 
 const ORIGINAL_KEY = process.env.GARMIN_CREDENTIALS_KEY;
+const ORIGINAL_CLIENT_ID = process.env.GARMIN_OAUTH_CLIENT_ID;
 
 beforeAll(() => {
   process.env.GARMIN_CREDENTIALS_KEY = "garmin-route-test-key";
@@ -21,9 +41,13 @@ afterAll(() => {
   } else {
     process.env.GARMIN_CREDENTIALS_KEY = ORIGINAL_KEY;
   }
+  if (ORIGINAL_CLIENT_ID === undefined) {
+    delete process.env.GARMIN_OAUTH_CLIENT_ID;
+  } else {
+    process.env.GARMIN_OAUTH_CLIENT_ID = ORIGINAL_CLIENT_ID;
+  }
 });
 
-/** Two signed-in accounts, keyed by the auth subjects used in requests. */
 const users: UserStore = {
   ensureUser: (sub) =>
     Promise.resolve({
@@ -58,83 +82,121 @@ const users: UserStore = {
     }),
 };
 
-function makeApp(
-  authenticate?: () => Promise<void>,
-  options: {
-    timezone?: string;
-    now?: () => Date;
-    syncActivities?: SyncTransport;
-    /** The supplementary work; the route starts it in the background. */
-    syncSupplements?: () => Promise<void>;
-    /** The stored feed the route reads for the ids and previews. */
-    loadStoredFeed?: () => Promise<{
-      model: null;
-      activities: AnalyzedActivity[];
-    }>;
-    /** The decrypting credential read, so a test can fail it. */
-    loadDecrypted?: (userId: number) => Promise<GarminCredentials | null>;
-  } = {},
-) {
-  const stored = new Map<number, EncryptedCredentials>();
-  const plain = new Map<number, GarminCredentials>();
-  const synced: GarminCredentials[] = [];
-  const knownIds: (readonly number[])[] = [];
-  const supplementDates: string[] = [];
-  // The account's stored zone decides the local day the supplement pass uses.
-  const accounts: UserStore = {
-    ...users,
-    ensureUser: async (sub) => ({
-      ...(await users.ensureUser(sub)),
-      timezone: options.timezone ?? null,
-    }),
-  };
-
-  const transport = options.syncActivities;
-  const sync: NonNullable<AppDependencies["syncGarminActivities"]> = (
-    credentials,
-    ids = [],
-  ) => {
-    synced.push(credentials);
-    knownIds.push(ids);
-    return transport === undefined
-      ? Promise.resolve([] as Activity[])
-      : transport(credentials, ids);
-  };
-
-  const app = createApp({
-    authProvider: { verify: (token) => Promise.resolve({ sub: token }) },
-    userStore: accounts,
-    loadGarminCredentials: (userId) =>
-      Promise.resolve(stored.get(userId) ?? null),
-    saveGarminCredentials: (userId, credentials) => {
-      stored.set(userId, credentials);
+function makeStore() {
+  const connections = new Map<number, StoredGarminConnection>();
+  const states = new Map<string, GarminOAuthStateInput>();
+  const store: GarminStore = {
+    saveConnection: (userId, connection) => {
+      connections.set(userId, {
+        ...connection,
+        userId,
+        connectedAt: new Date(),
+        updatedAt: new Date(),
+      });
       return Promise.resolve();
     },
-    loadDecryptedGarminCredentials:
-      options.loadDecrypted ??
-      ((userId) => Promise.resolve(plain.get(userId) ?? null)),
-    loadStoredFeed:
-      options.loadStoredFeed ?? (() => Promise.resolve(emptyFeed())),
-    authenticateGarmin: authenticate ?? (() => Promise.resolve()),
-    syncGarminActivities: sync,
-    syncGarminSupplements: (_userId, _credentials, today) => {
-      supplementDates.push(today);
-      return options.syncSupplements?.() ?? Promise.resolve();
+    loadConnection: (userId) =>
+      Promise.resolve(connections.get(userId) ?? null),
+    loadConnectionByGarminUserId: (garminUserId) =>
+      Promise.resolve(
+        [...connections.values()].find(
+          (connection) => connection.garminUserId === garminUserId,
+        ) ?? null,
+      ),
+    deleteConnection: (userId) => {
+      connections.delete(userId);
+      return Promise.resolve();
     },
-    now: options.now ?? (() => new Date()),
+    deleteConnectionByGarminUserId: (garminUserId) => {
+      let removed = false;
+      for (const [userId, connection] of connections) {
+        if (connection.garminUserId === garminUserId) {
+          connections.delete(userId);
+          removed = true;
+        }
+      }
+      return Promise.resolve(removed);
+    },
+    deletePushEventsForUser: () => Promise.resolve(),
+    saveOAuthState: (input) => {
+      states.set(input.stateHash, input);
+      return Promise.resolve();
+    },
+    consumeOAuthState: (stateHash, userId) => {
+      const state = states.get(stateHash);
+      if (
+        state === undefined ||
+        state.userId !== userId ||
+        state.expiresAt.getTime() <= new Date("2026-12-26T12:00:00Z").getTime()
+      ) {
+        return Promise.resolve(null);
+      }
+      states.delete(stateHash);
+      return Promise.resolve(state.codeVerifierEncrypted);
+    },
+    deleteOAuthStatesForUser: (userId) => {
+      for (const [hash, state] of states) {
+        if (state.userId === userId) {
+          states.delete(hash);
+        }
+      }
+      return Promise.resolve();
+    },
+  };
+  return { store, connections, states };
+}
+
+function makePushStore() {
+  const events = new Map<string, GarminPushEventInput>();
+  const pushStore: GarminPushStore = {
+    enqueue: (batch) => {
+      for (const event of batch) {
+        events.set(`${event.summaryType}:${event.summaryId}`, event);
+      }
+      return Promise.resolve();
+    },
+    loadPending: () => Promise.resolve([]),
+    markProcessed: () => Promise.resolve(),
+    markFailed: () => Promise.resolve(),
+    pruneProcessed: () => Promise.resolve(),
+  };
+  return { pushStore, events };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
   });
-
-  return { app, stored, plain, synced, knownIds, supplementDates };
 }
 
-/** An empty stored feed, so a route test never reads the database. */
-function emptyFeed(): { model: null; activities: AnalyzedActivity[] } {
-  return { model: null, activities: [] };
+interface AppOptions {
+  store?: ReturnType<typeof makeStore>;
+  pushStore?: ReturnType<typeof makePushStore>;
+  oauthClient?: GarminOAuthClient | null;
+  processEvents?: typeof processGarminPushEvents;
+  webhookToken?: string | null;
 }
 
-/** Lets a background supplementary pass settle so its per-account entry is released. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+function makeApp(options: AppOptions = {}) {
+  const store = options.store ?? makeStore();
+  const pushStore = options.pushStore ?? makePushStore();
+  const processEvents = options.processEvents ?? mock(() => Promise.resolve(0));
+  const app = createApp({
+    authProvider: { verify: (token) => Promise.resolve({ sub: token }) },
+    userStore: users,
+    garminStore: store.store,
+    garminPushStore: pushStore.pushStore,
+    garminOAuthClient:
+      options.oauthClient === undefined ? null : options.oauthClient,
+    garminWebhookToken:
+      options.webhookToken === undefined
+        ? "test-webhook-token"
+        : options.webhookToken,
+    processGarminPushEvents: processEvents,
+    now: () => new Date("2026-12-26T12:00:00Z"),
+  });
+  return { app, store, pushStore, processEvents };
 }
 
 function request(path: string, subject: string, init?: RequestInit): Request {
@@ -143,400 +205,443 @@ function request(path: string, subject: string, init?: RequestInit): Request {
   return apiRequest(`http://localhost/api${path}`, { ...init, headers });
 }
 
-describe("per-user Garmin credentials", () => {
-  it("stores credentials for the signed-in account only", async () => {
-    const { app, stored } = makeApp();
+function oauthStub(
+  options: {
+    garminUserId?: string;
+    revokeStatus?: number;
+    onRequest?: (url: string, init?: RequestInit) => void;
+  } = {},
+): GarminOAuthClient {
+  return new OAuthClient(
+    {
+      clientId: "client-id",
+      clientSecret: "client-secret",
+      redirectUri: "https://killingit.hovland.co/oauth2",
+    },
+    {
+      endpoints: {
+        authorizeUrl: "https://garmin.test/oauth2Confirm",
+        tokenUrl: "https://garmin.test/token",
+        apiBaseUrl: "https://garmin.test/api",
+      },
+      fetchFn: (input, init) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        options.onRequest?.(url, init);
+        if (url === "https://garmin.test/token") {
+          return Promise.resolve(
+            json({
+              access_token: "garmin-access",
+              refresh_token: "garmin-refresh",
+              expires_in: 86400,
+              refresh_token_expires_in: 7775998,
+            }),
+          );
+        }
+        if (url === "https://garmin.test/api/user/id") {
+          return Promise.resolve(
+            json({ userId: options.garminUserId ?? "garmin-user-1" }),
+          );
+        }
+        if (url === "https://garmin.test/api/user/registration") {
+          return Promise.resolve(
+            new Response(null, { status: options.revokeStatus ?? 204 }),
+          );
+        }
+        return Promise.reject(new Error(`Unexpected Garmin request: ${url}`));
+      },
+      now: () => new Date("2026-12-26T12:00:00Z"),
+    },
+  );
+}
 
-    const res = await app.fetch(
-      request("/garmin/credentials", "athlete-1", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "rider-1", password: "secret" }),
-      }),
+async function startConnection(
+  app: ReturnType<typeof makeApp>["app"],
+  subject = "athlete-1",
+): Promise<{ state: string; authorizationUrl: URL }> {
+  const res = await app.fetch(
+    request("/garmin/connect", subject, { method: "POST" }),
+  );
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { authorizationUrl: string };
+  const url = new URL(body.authorizationUrl);
+  const state = url.searchParams.get("state");
+  if (state === null) {
+    throw new Error("connect response has no state");
+  }
+  return { state, authorizationUrl: url };
+}
+
+describe("Garmin OAuth routes", () => {
+  it("reports availability and connection status per account", async () => {
+    const { app, store } = makeApp({ oauthClient: oauthStub() });
+    const disconnected = await app.fetch(
+      request("/garmin/status", "athlete-1"),
     );
+    expect(await disconnected.json()).toEqual({
+      connected: false,
+      available: true,
+    });
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ connected: true });
-    expect(stored.get(1)).toBeDefined();
-    expect(stored.get(2)).toBeUndefined();
+    await app.fetch(request("/garmin/status", "athlete-1"));
+    store.connections.set(1, {
+      userId: 1,
+      garminUserId: "garmin-user-1",
+      accessTokenEncrypted: "a",
+      refreshTokenEncrypted: "r",
+      accessTokenExpiresAt: new Date("2027-01-01T00:00:00Z"),
+      refreshTokenExpiresAt: null,
+      connectedAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const connected = await app.fetch(request("/garmin/status", "athlete-2"));
+    expect(await connected.json()).toEqual({
+      connected: false,
+      available: true,
+    });
+    const own = await app.fetch(request("/garmin/status", "athlete-1"));
+    expect(await own.json()).toEqual({ connected: true, available: true });
   });
 
-  it("binds stored credentials to the signed-in account", async () => {
-    const { app, stored } = makeApp();
+  it("reports Garmin unavailable when no OAuth app is configured", async () => {
+    const { app } = makeApp({ oauthClient: null });
+    const res = await app.fetch(request("/garmin/status", "athlete-1"));
+    expect(await res.json()).toEqual({ connected: false, available: false });
+    const connect = await app.fetch(
+      request("/garmin/connect", "athlete-1", { method: "POST" }),
+    );
+    expect(connect.status).toBe(503);
+  });
+
+  it("starts PKCE OAuth and stores only the state hash", async () => {
+    const { app, store } = makeApp({ oauthClient: oauthStub() });
+    const { state, authorizationUrl } = await startConnection(app);
+
+    expect(authorizationUrl.origin + authorizationUrl.pathname).toBe(
+      "https://garmin.test/oauth2Confirm",
+    );
+    expect(authorizationUrl.searchParams.get("response_type")).toBe("code");
+    expect(authorizationUrl.searchParams.get("client_id")).toBe("client-id");
+    expect(authorizationUrl.searchParams.get("code_challenge_method")).toBe(
+      "S256",
+    );
+    expect(authorizationUrl.searchParams.get("redirect_uri")).toBe(
+      "https://killingit.hovland.co/oauth2",
+    );
+    expect(authorizationUrl.searchParams.get("code_challenge")).toHaveLength(
+      43,
+    );
+    expect(store.states.has(state)).toBe(false);
+    expect(store.states.has(await hashOAuthState(state))).toBe(true);
+  });
+
+  it("exchanges the callback code, stores encrypted tokens, and binds them to the account", async () => {
+    let tokenBody = "";
+    const oauth = oauthStub({
+      onRequest: (url, init) => {
+        if (
+          url === "https://garmin.test/token" &&
+          typeof init?.body === "string"
+        ) {
+          tokenBody = init.body;
+        }
+      },
+    });
+    const { app, store } = makeApp({ oauthClient: oauth });
+    const { state, authorizationUrl } = await startConnection(app);
+    const challenge = authorizationUrl.searchParams.get("code_challenge");
 
     const res = await app.fetch(
-      request("/garmin/credentials", "athlete-1", {
+      request("/garmin/callback", "athlete-1", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "rider-1", password: "secret" }),
+        body: JSON.stringify({ code: "auth-code", state }),
       }),
     );
 
     expect(res.status).toBe(200);
-    const saved = stored.get(1);
+    expect(await res.json()).toEqual({ connected: true, available: true });
+    expect(tokenBody).toContain("grant_type=authorization_code");
+    expect(tokenBody).toContain("code=auth-code");
+    const verifier = new URLSearchParams(tokenBody).get("code_verifier");
+    expect(verifier).not.toBeNull();
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(verifier ?? ""),
+    );
+    const expected = Buffer.from(new Uint8Array(digest))
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+    expect(expected).toBe(challenge ?? "");
+
+    const saved = store.connections.get(1);
+    expect(saved?.garminUserId).toBe("garmin-user-1");
     if (saved === undefined) {
-      throw new Error("expected stored credentials");
+      throw new Error("expected a stored connection");
     }
     const keys = await credentialsKeyFromEnv("GARMIN_CREDENTIALS_KEY");
-    expect(await decrypt(saved.passwordEncrypted, keys, 1)).toBe("secret");
-    return expect(decrypt(saved.passwordEncrypted, keys, 2)).rejects.toThrow();
+    expect(await decrypt(saved.accessTokenEncrypted, keys, 1)).toBe(
+      "garmin-access",
+    );
+    expect(await decrypt(saved.refreshTokenEncrypted, keys, 1)).toBe(
+      "garmin-refresh",
+    );
+    await expect(
+      decrypt(saved.accessTokenEncrypted, keys, 2),
+    ).rejects.toThrow();
   });
 
-  it("reports connection status per account", async () => {
-    const { app, stored } = makeApp();
-    stored.set(1, {
-      usernameEncrypted: "encrypted-username",
-      passwordEncrypted: "encrypted-password",
-    });
+  it("rejects a reused or foreign OAuth state", async () => {
+    const { app } = makeApp({ oauthClient: oauthStub() });
+    const { state } = await startConnection(app, "athlete-1");
+    const callback = (subject: string) =>
+      request("/garmin/callback", subject, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: "auth-code", state }),
+      });
 
-    const own = await app.fetch(request("/garmin/status", "athlete-1"));
-    const other = await app.fetch(request("/garmin/status", "athlete-2"));
-
-    expect(await own.json()).toEqual({ connected: true });
-    expect(await other.json()).toEqual({ connected: false });
-  });
-
-  it("syncs with the signed-in account's credentials, not another's", async () => {
-    const { app, plain, synced } = makeApp();
-    plain.set(1, { username: "rider-1", password: "secret-1" });
-    plain.set(2, { username: "rider-2", password: "secret-2" });
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ activities: [] });
-    expect(synced).toEqual([{ username: "rider-1", password: "secret-1" }]);
-  });
-
-  it("passes the stored ids and fills their stored preview back in", async () => {
-    const storedActivity: AnalyzedActivity = {
-      id: 1,
-      name: "Morning ride",
-      type: "cycling",
-      startDate: "2026-11-14T07:00:00Z",
-      distance: 30000,
-      movingTime: 3600,
-      elapsedTime: 3700,
-      totalElevationGain: 200,
-      sampleCount: 2,
-      samples: [
-        { timestamp: "2026-11-14T07:00:00Z", heartRate: 130 },
-        { timestamp: "2026-11-14T07:01:00Z", heartRate: 132 },
-      ],
-      laps: [
-        { index: 1, distance: 1000 },
-        { index: 2, distance: 2000 },
-      ],
-      strengthSets: [{ setType: "active", repetitions: 10, exercises: [] }],
-      analysis: null,
-      analysisError: null,
-      programAnalysis: null,
-      comment: null,
-      coachReply: null,
-    };
-    const renamed: Activity = {
-      id: 1,
-      name: "Renamed ride",
-      type: "cycling",
-      startDate: "2026-11-14T07:00:00Z",
-      distance: 30000,
-      movingTime: 3600,
-      elapsedTime: 3700,
-      totalElevationGain: 200,
-      samples: [],
-    };
-    const { app, plain, knownIds } = makeApp(undefined, {
-      loadStoredFeed: () =>
-        Promise.resolve({ model: null, activities: [storedActivity] }),
-      syncActivities: () => Promise.resolve([renamed]),
-    });
-    plain.set(1, { username: "rider-1", password: "secret-1" });
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(knownIds).toEqual([[1]]);
-    expect(await res.json()).toEqual({
-      activities: [
-        {
-          ...renamed,
-          samples: storedActivity.samples,
-          laps: storedActivity.laps,
-          strengthSets: storedActivity.strengthSets,
-        },
-      ],
+    const foreign = await app.fetch(callback("athlete-2"));
+    expect(foreign.status).toBe(400);
+    const ok = await app.fetch(callback("athlete-1"));
+    expect(ok.status).toBe(200);
+    const reused = await app.fetch(callback("athlete-1"));
+    expect(reused.status).toBe(400);
+    expect(await reused.json()).toEqual({
+      error: {
+        code: "bad_request",
+        message: "The Garmin connection request expired. Try connecting again.",
+      },
     });
   });
 
-  it("refreshes the supplementary data for the athlete's local day", async () => {
-    const { app, plain, supplementDates } = makeApp(undefined, {
-      timezone: "Europe/Oslo",
-      now: () => new Date("2026-11-14T23:30:00Z"),
+  it("refuses to connect a Garmin account already owned by another account", async () => {
+    const { app, store } = makeApp({ oauthClient: oauthStub() });
+    store.connections.set(2, {
+      userId: 2,
+      garminUserId: "garmin-user-1",
+      accessTokenEncrypted: "a",
+      refreshTokenEncrypted: "r",
+      accessTokenExpiresAt: new Date("2027-01-01T00:00:00Z"),
+      refreshTokenExpiresAt: null,
+      connectedAt: new Date(),
+      updatedAt: new Date(),
     });
-    plain.set(1, { username: "rider-1", password: "secret-1" });
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(res.status).toBe(200);
-    await settle();
-    expect(supplementDates).toEqual(["2026-11-15"]);
-  });
-
-  it("reads an account without a time zone in UTC", async () => {
-    const { app, plain, supplementDates } = makeApp(undefined, {
-      now: () => new Date("2026-11-14T23:30:00Z"),
-    });
-    plain.set(1, { username: "rider-1", password: "secret-1" });
-
-    await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    await settle();
-    expect(supplementDates).toEqual(["2026-11-14"]);
-  });
-
-  it("does not sync an account without credentials", async () => {
-    const { app, plain, synced } = makeApp();
-    plain.set(1, { username: "rider-1", password: "secret-1" });
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-2"));
-
+    const { state } = await startConnection(app, "athlete-1");
+    const res = await app.fetch(
+      request("/garmin/callback", "athlete-1", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: "auth-code", state }),
+      }),
+    );
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
       error: {
-        code: "garmin_not_connected",
-        message: "Not connected to Garmin",
+        code: "conflict",
+        message: "This Garmin account is already connected to another account.",
       },
     });
-    expect(synced).toEqual([]);
   });
 
-  it("does not store credentials Garmin rejects", async () => {
-    const { app, stored } = makeApp(() =>
-      Promise.reject(
-        // The contract the Garmin client raises for a 401 from the sidecar: a
-        // fixable connection failure, not a session failure (ADR 0036).
-        new GarminSidecarError("invalid Garmin credentials", 422, {
-          code: "garmin_auth_failed",
-        }),
-      ),
-    );
-
-    const res = await app.fetch(
-      request("/garmin/credentials", "athlete-1", {
+  it("revokes Garmin access and deletes the local connection on disconnect", async () => {
+    let deletedUrl = "";
+    let deletedAuth = "";
+    const oauth = oauthStub({
+      onRequest: (url, init) => {
+        if (url.endsWith("/user/registration")) {
+          deletedUrl = url;
+          deletedAuth = new Headers(init?.headers).get("authorization") ?? "";
+        }
+      },
+    });
+    const { app, store, pushStore } = makeApp({ oauthClient: oauth });
+    const { state } = await startConnection(app);
+    await app.fetch(
+      request("/garmin/callback", "athlete-1", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "rider-1", password: "wrong" }),
+        body: JSON.stringify({ code: "auth-code", state }),
       }),
     );
-
-    expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({
-      error: {
-        code: "garmin_auth_failed",
-        message: "invalid Garmin credentials",
-      },
+    pushStore.events.set("activities:sum-1", {
+      summaryType: "activities",
+      garminUserId: "garmin-user-1",
+      summaryId: "sum-1",
+      payload: {},
     });
-    expect(stored.size).toBe(0);
-  });
-});
 
-describe("supplementary sync scheduling", () => {
-  const credentials = { username: "rider-1", password: "secret-1" };
-  const activity: Activity = {
-    id: 1,
-    name: "Morning ride",
-    type: "cycling",
-    startDate: "2026-11-14T07:00:00Z",
-    distance: 30000,
-    movingTime: 3600,
-    elapsedTime: 3700,
-    totalElevationGain: 200,
-    samples: [],
-  };
-
-  it("answers with the activities while the supplementary pass runs", async () => {
-    let finish: () => void = () => {};
-    const { app, plain } = makeApp(undefined, {
-      syncActivities: () => Promise.resolve([activity]),
-      syncSupplements: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    });
-    plain.set(1, credentials);
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
+    const res = await app.fetch(
+      request("/garmin/connection", "athlete-1", { method: "DELETE" }),
+    );
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ activities: [activity] });
-
-    // The pass settles only after the response, which is the point: a slow
-    // backfill must not hold the activities.
-    finish();
-    await settle();
+    expect(await res.json()).toEqual({ connected: false, available: true });
+    expect(deletedUrl).toBe("https://garmin.test/api/user/registration");
+    expect(deletedAuth).toBe("Bearer garmin-access");
+    expect(store.connections.has(1)).toBe(false);
   });
 
-  it("logs a failing supplementary pass without failing the response", async () => {
+  it("deletes the local connection even when Garmin revocation fails", async () => {
     const log = spyOn(console, "error").mockImplementation(() => {});
     try {
-      const { app, plain } = makeApp(undefined, {
-        syncActivities: () => Promise.resolve([activity]),
-        syncSupplements: () => Promise.reject(new Error("sidecar down")),
-      });
-      plain.set(1, credentials);
-
-      const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
+      const oauth = oauthStub({ revokeStatus: 500 });
+      const { app, store } = makeApp({ oauthClient: oauth });
+      const { state } = await startConnection(app);
+      await app.fetch(
+        request("/garmin/callback", "athlete-1", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: "auth-code", state }),
+        }),
+      );
+      const res = await app.fetch(
+        request("/garmin/connection", "athlete-1", { method: "DELETE" }),
+      );
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ activities: [activity] });
-
-      await settle();
+      expect(store.connections.has(1)).toBe(false);
       expect(log).toHaveBeenCalledTimes(1);
-      expect(String(log.mock.calls[0]?.[1])).toContain("sidecar down");
     } finally {
       log.mockRestore();
     }
   });
 });
 
-describe("Garmin upstream failures", () => {
-  const credentials = { username: "rider-1", password: "secret-1" };
+describe("Garmin push webhook", () => {
+  const notification = {
+    activities: [
+      {
+        userId: "garmin-user-1",
+        summaryId: "summary-1",
+        activityId: 12345,
+        activityType: "RUNNING",
+        startTimeInSeconds: 1798000000,
+        durationInSeconds: 1800,
+        distanceInMeters: 5000,
+      },
+    ],
+  };
 
-  function credentialRequest(): Request {
-    return request("/garmin/credentials", "athlete-1", {
+  function postWebhook(token: string, body: unknown): Request {
+    return apiRequest(`http://localhost/api/garmin/webhook/${token}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(credentials),
+      body: JSON.stringify(body),
     });
   }
 
-  it("passes the sidecar's status through on a sync", async () => {
-    const { app, plain } = makeApp(undefined, {
-      syncActivities: () =>
-        Promise.reject(new GarminSidecarError("Garmin is rate limiting", 429)),
-    });
-    plain.set(1, credentials);
+  it("rejects a wrong or missing webhook token", async () => {
+    const { app, pushStore } = makeApp();
+    const wrong = await app.fetch(postWebhook("wrong", notification));
+    expect(wrong.status).toBe(404);
+    expect(pushStore.events.size).toBe(0);
 
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(res.status).toBe(429);
-    expect(await res.json()).toEqual({
-      error: { code: "too_many_requests", message: "Garmin is rate limiting" },
-    });
+    const unconfigured = makeApp({ webhookToken: null });
+    const missing = await unconfigured.app.fetch(
+      postWebhook("test-webhook-token", notification),
+    );
+    expect(missing.status).toBe(404);
   });
 
-  it("reports a sidecar failure without a status as unavailable", async () => {
-    const { app, plain } = makeApp(undefined, {
-      syncActivities: () =>
-        Promise.reject(
-          new GarminSidecarError(
-            "sidecar returned a malformed activities payload",
-          ),
-        ),
+  it("stores the payload, acknowledges before processing, and attaches the account", async () => {
+    let finish: () => void = () => {};
+    const processEvents = mock(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = () => resolve(0);
+        }),
+    );
+    const { app, store, pushStore } = makeApp({
+      processEvents: processEvents as unknown as typeof processGarminPushEvents,
     });
-    plain.set(1, credentials);
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({
-      error: {
-        code: "service_unavailable",
-        message: "sidecar returned a malformed activities payload",
-      },
+    store.connections.set(1, {
+      userId: 1,
+      garminUserId: "garmin-user-1",
+      accessTokenEncrypted: "a",
+      refreshTokenEncrypted: "r",
+      accessTokenExpiresAt: new Date("2027-01-01T00:00:00Z"),
+      refreshTokenExpiresAt: null,
+      connectedAt: new Date(),
+      updatedAt: new Date(),
     });
-  });
 
-  it("reports an unexpected sync failure as unavailable", async () => {
-    const { app, plain } = makeApp(undefined, {
-      syncActivities: () => Promise.reject(new Error("boom")),
-    });
-    plain.set(1, credentials);
-
-    const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({
-      error: { code: "service_unavailable", message: "Service Unavailable" },
-    });
-  });
-
-  it("reports stored credentials that cannot be decrypted as unavailable", async () => {
-    const log = spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const { app } = makeApp(undefined, {
-        loadDecrypted: () => Promise.reject(new Error("bad key")),
-      });
-
-      const res = await app.fetch(request("/garmin/activities", "athlete-1"));
-
-      expect(res.status).toBe(503);
-      expect(await res.json()).toEqual({
-        error: {
-          code: "service_unavailable",
-          message:
-            "Garmin credentials are unavailable (check GARMIN_CREDENTIALS_KEY)",
-        },
-      });
-      expect(log).toHaveBeenCalledTimes(1);
-      expect(String(log.mock.calls[0]?.[1])).toContain(
-        "GARMIN_CREDENTIALS_KEY",
-      );
-    } finally {
-      log.mockRestore();
-    }
-  });
-
-  it("passes the sidecar's status through when validating credentials", async () => {
-    const { app, stored } = makeApp(() =>
-      Promise.reject(new GarminSidecarError("MFA is required", 403)),
+    const res = await app.fetch(
+      postWebhook("test-webhook-token", notification),
     );
 
-    const res = await app.fetch(credentialRequest());
-
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({
-      error: { code: "forbidden", message: "MFA is required" },
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("OK");
+    expect(processEvents).toHaveBeenCalledTimes(1);
+    expect(pushStore.events.get("activities:summary-1")).toMatchObject({
+      summaryType: "activities",
+      garminUserId: "garmin-user-1",
+      summaryId: "summary-1",
+      userId: 1,
     });
-    expect(stored.size).toBe(0);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  it("reports an unexpected credential failure as unavailable", async () => {
-    const { app, stored } = makeApp(() => Promise.reject(new Error("boom")));
+  it("rejects malformed bodies and ignores unsupported summary types", async () => {
+    const { app, pushStore } = makeApp();
+    const malformed = await app.fetch(
+      postWebhook("test-webhook-token", { activities: "not-a-list" }),
+    );
+    expect(malformed.status).toBe(400);
 
-    const res = await app.fetch(credentialRequest());
-
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({
-      error: { code: "service_unavailable", message: "Service Unavailable" },
-    });
-    expect(stored.size).toBe(0);
+    const ignored = await app.fetch(
+      postWebhook("test-webhook-token", {
+        epochs: [{ userId: "garmin-user-1", summaryId: "epoch-1" }],
+      }),
+    );
+    expect(ignored.status).toBe(200);
+    expect(pushStore.events.size).toBe(0);
   });
 
-  it("does not leak a credentials-key failure to the athlete", async () => {
-    const log = spyOn(console, "error").mockImplementation(() => {});
-    delete process.env.GARMIN_CREDENTIALS_KEY;
+  it("rejects a mismatched Garmin client id header", async () => {
+    process.env.GARMIN_OAUTH_CLIENT_ID = "expected-client";
     try {
-      const { app, stored } = makeApp();
-
-      const res = await app.fetch(credentialRequest());
-
-      expect(res.status).toBe(503);
-      const body = (await res.json()) as {
-        error: { code: string; message: string };
-      };
-      expect(body.error.code).toBe("service_unavailable");
-      expect(body.error.message).toBe(
-        "Garmin is not available right now. Try again later.",
-      );
-      expect(JSON.stringify(body)).not.toContain("GARMIN_CREDENTIALS_KEY");
-      expect(stored.size).toBe(0);
-      expect(log).toHaveBeenCalledTimes(1);
-      expect(String(log.mock.calls[0]?.[1])).toContain(
-        "GARMIN_CREDENTIALS_KEY",
-      );
+      const { app } = makeApp();
+      const req = postWebhook("test-webhook-token", notification);
+      req.headers.set("garmin-client-id", "other-client");
+      const res = await app.fetch(req);
+      expect(res.status).toBe(403);
     } finally {
-      process.env.GARMIN_CREDENTIALS_KEY = "garmin-route-test-key";
-      log.mockRestore();
+      if (ORIGINAL_CLIENT_ID === undefined) {
+        delete process.env.GARMIN_OAUTH_CLIENT_ID;
+      } else {
+        process.env.GARMIN_OAUTH_CLIENT_ID = ORIGINAL_CLIENT_ID;
+      }
     }
+  });
+
+  it("accepts deregistration notifications and stores them", async () => {
+    const { app, pushStore } = makeApp();
+    const res = await app.fetch(
+      postWebhook("test-webhook-token", {
+        deregistrations: [{ userId: "garmin-user-1" }],
+      }),
+    );
+    expect(res.status).toBe(200);
+    const stored = [...pushStore.events.values()];
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.summaryType).toBe("deregistrations");
+    expect(stored[0]?.garminUserId).toBe("garmin-user-1");
+  });
+});
+
+describe("Garmin PKCE helpers", () => {
+  it("generates a valid verifier and S256 challenge", async () => {
+    const first = await generatePkcePair();
+    const second = await generatePkcePair();
+    expect(first.codeVerifier).toHaveLength(43);
+    expect(first.codeChallenge).toHaveLength(43);
+    expect(first.codeVerifier).not.toBe(second.codeVerifier);
   });
 });

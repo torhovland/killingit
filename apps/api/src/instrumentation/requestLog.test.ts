@@ -70,6 +70,22 @@ describe("requestLogger", () => {
     expect(collected.parsed()[0]?.path).toBe("/api/weather/geocode");
   });
 
+  it("redacts the Garmin webhook token from the logged path", async () => {
+    const collected = collectLines();
+    const app = appWithLogger({ write: collected.write });
+    app.post("/api/garmin/webhook/:token", (c) => c.text("OK"));
+
+    await app.fetch(
+      new Request("http://localhost/api/garmin/webhook/super-secret-token", {
+        method: "POST",
+      }),
+    );
+
+    const [entry] = collected.lines;
+    expect(entry?.line).not.toContain("super-secret-token");
+    expect(collected.parsed()[0]?.path).toBe("/api/garmin/webhook/[redacted]");
+  });
+
   it("reuses and echoes a request id supplied by the caller", async () => {
     const collected = collectLines();
     const app = appWithLogger({ write: collected.write });

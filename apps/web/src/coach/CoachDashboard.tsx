@@ -59,13 +59,13 @@ export function CoachDashboard({ planRefreshKey }: CoachDashboardProps) {
   }, [feed.syncing, setStatus]);
 
   useEffect(() => {
-    if (!statuses.garmin?.connected) {
+    if (!auth.isAuthenticated) {
       return;
     }
     void loadCached();
     void loadAnalyses();
   }, [
-    statuses.garmin?.connected,
+    auth.isAuthenticated,
     statuses.llm?.configured,
     loadCached,
     loadAnalyses,
@@ -124,7 +124,7 @@ export function CoachDashboard({ planRefreshKey }: CoachDashboardProps) {
   const pendingActivities = feed.data
     ? selectPendingActivities(feed.data.activities, feed.keptActivityIds)
     : [];
-  const ready = statuses.garmin.connected && statuses.llm.configured;
+  const ready = statuses.llm.configured;
 
   return (
     <section className="flex w-full flex-col gap-4 text-left">
@@ -147,7 +147,7 @@ export function CoachDashboard({ planRefreshKey }: CoachDashboardProps) {
         </section>
       )}
 
-      {statuses.garmin.connected && (
+      {pendingActivities.length > 0 && (
         <PendingActivitiesSection
           activities={pendingActivities}
           onSubmitComment={feed.submitComment}
@@ -177,7 +177,9 @@ export function CoachDashboard({ planRefreshKey }: CoachDashboardProps) {
 
       {!statuses.garmin.connected && (
         <p className="text-base text-muted-foreground">
-          Connect Garmin in Settings to see your recent activities.
+          {statuses.garmin.available === false
+            ? "Garmin connection is not available in this environment. Activities arrive from synthetic data or manual entries."
+            : "Connect Garmin in Settings to import your activities."}
         </p>
       )}
     </section>

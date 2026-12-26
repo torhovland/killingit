@@ -230,4 +230,4 @@ the analysis.
 - Benchmark tests for the new validation and the updated judge text.
 - Simulation tests for test detection and the recorded result.
 - Run `bun run typecheck`, `bun run lint`, `bun run format`,
-  `bun run check:unused`, `bun run test` and `bun run check:garmin`.
+  `bun run check:unused` and `bun run test`.

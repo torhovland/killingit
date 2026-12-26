@@ -87,10 +87,13 @@ connection died before the statement was sent. See
 `docs/specs/shared-api-boundary.md`, `docs/specs/api-errors.md`,
 `docs/specs/api-server-entry.md`, `docs/specs/database-connection.md` and
 `docs/specs/db-executor-types.md`.
-Secrets stored for another service (Garmin credentials, LLM API keys) are
+Secrets stored for another service (Garmin OAuth tokens, LLM API keys) are
 encrypted with AES-256-GCM under an HKDF-derived key and bound to the owning
-account; always pass the account id to the shared helper. See
-`docs/specs/credential-encryption.md` and ADR 0060.
+account; always pass the account id to the shared helper. Garmin data arrives
+through the official Connect Developer Program OAuth 2.0 PKCE connection and
+push webhook; the old password/`python-garminconnect` sidecar is gone. See
+`docs/specs/credential-encryption.md`, `docs/specs/garmin-activity-integration.md`,
+ADR 0060 and ADR 0070.
 
 Bun workspaces: `apps/web`, `apps/api`, `packages/shared` (ADR 0055) and
 `tools/benchmark` (ADR 0032); `scripts/` is not a workspace but is typechecked by
@@ -118,7 +121,7 @@ geocoder and tiles handle address search and maps; see
 ## Commands
 
 Run from the root; `bun run db:up` starts local PostgreSQL and `bun run dev` runs
-the web app, API and Garmin sidecar after migrating.
+the web app and API after migrating.
 
 | Command                    | What it does                                            |
 | -------------------------- | ------------------------------------------------------- |
@@ -126,7 +129,6 @@ the web app, API and Garmin sidecar after migrating.
 | `bun run test`             | Unit tests, including `scripts/` and local ESLint rules |
 | `bun run lint` / `format`  | ESLint and Prettier (`lint:fix` / `format:fix` write)   |
 | `bun run check:unused`     | Knip production export and file scan                    |
-| `bun run check:garmin`     | pytest, ruff and mypy for the Garmin sidecar            |
 | `bun run test:integration` | Database-backed API tests                               |
 | `bun run test:e2e`         | Playwright journeys                                     |
 | `bun run test:coverage`    | Coverage against each package's baseline                |
@@ -142,7 +144,7 @@ the web app, API and Garmin sidecar after migrating.
   header-safe and echoed; query, headers and body are never logged. See
   `docs/specs/api-logging.md` and ADR 0033.
 - The database and application logs are **accessible to the coding agent**
-  through `scripts/agent.sh`. It reads the API or Garmin sidecar logs and runs SQL
+  through `scripts/agent.sh`. It reads the API logs and runs SQL
   against the test database read-only by default; `--env prod` selects production
   and `--write` is the maintainer's explicit opt-in to a read-write session. Filter
   the JSON request lines with `jq`. See `docs/specs/agent-access-script.md`.
@@ -257,20 +259,15 @@ through a disciplined process:
    `docs/specs/function-size-limits.md`, ADR 0061,
    `docs/specs/typescript-project-coverage.md` and ADR 0054.
 6. **Full test coverage on every feature**, across every layer: unit tests with
-   `bun:test`; the Garmin sidecar's pytest/ruff/mypy suite via
-   `bun run check:garmin`, which also pins its wire contract from both languages
-   (see `docs/specs/garmin-sidecar-checks.md` and
-   `docs/specs/garmin-sidecar-contract.md`); database integration tests via
+   `bun:test`; database integration tests via
    `bun run test:integration` (see `docs/specs/database-integration-tests.md`);
    Playwright end-to-end journeys via `bun run test:e2e` (see
    `docs/specs/e2e-tests.md`); and per-package coverage baselines via
    `bun run test:coverage` (see `docs/specs/test-coverage.md`).
 7. **CI pipeline** (`.github/workflows/ci.yml`): typecheck, lint, format, unused
-   exports, unit, integration and e2e tests, the sidecar's Python checks, the
-   contribution sign-off check, and the `build` job (real `vite build` plus both
-   Docker images, and a one-shot `import app` in the sidecar image, so a broken
-   bundle, Dockerfile or sidecar module list fails CI); see
-   `docs/specs/ci-build-job.md`.
+   exports, unit, integration and e2e tests, the contribution sign-off check,
+   and the `build` job (real `vite build` plus the API Docker image, so a broken
+   bundle or Dockerfile fails CI); see `docs/specs/ci-build-job.md`.
 8. **Dependencies stay current.** CI fails the pull request when any dependency
    is outdated (`bun run outdated`), so the update is made inside the ordinary
    pull request that is open when the release appears. Update with `bun update`
@@ -284,7 +281,6 @@ through a disciplined process:
     spec, ADR, benchmark file or source path, a duplicate ADR number, a foreign
     unit-test runner, or a spec missing from the index below.
 11. **Definition of done.** Tests, types, lint and the unused-export check pass,
-    including `bun run check:garmin` when the sidecar or its tooling changes.
     A change that touches athlete data also follows "Garmin data, AI and
     privacy", and its pull request says how consent, attribution, retention,
     export and deletion are handled, or why they do not apply.
@@ -320,8 +316,8 @@ through a disciplined process:
 
 - **Verify CI before pushing.** Before pushing an implementation, run
   `bun run typecheck`, `bun run lint`, `bun run format`, `bun run check:unused`,
-  `bun run test` and `bun run check:garmin` locally (or verify the equivalent
-  CI checks pass), and confirm they all succeed before pushing.
+  and `bun run test` locally (or verify the equivalent CI checks pass), and
+  confirm they all succeed before pushing.
 - **Open the PR before reporting completion.** Every implementation task ends
   with commits pushed on a branch and a pull request opened without waiting to
   be asked: do not stop at local edits, and report the PR URL when you finish.
@@ -355,8 +351,9 @@ through a disciplined process:
   fields, and the advisory prompt inputs are the `PlanInputDependencies` fields
   in `plans/planInputs.ts`; enrichment inputs are fail-open, while the account
   state and activity feed are required. `plans/generationContext.ts` checks the
-  account's model before the Garmin sync, so a missing key is reported without
-  syncing, and it assembles the `PlanGenerationContext` every plan prompt reads.
+  account's model before loading the feed, so a missing key is reported without
+  loading the feed, and it assembles the `PlanGenerationContext` every plan
+  prompt reads.
   See `docs/specs/api-dependency-wiring.md`,
   `docs/specs/plan-input-loading.md` and ADR 0023.
 - **Forward an optional value as `T | undefined`.** When a field exists only to
@@ -391,7 +388,7 @@ a spec is missing.
 
 **Training data and metrics:** `docs/specs/activity-store.md`, `docs/specs/activity-feed-loading.md`, `docs/specs/activity-analysis-sharing.md`, `docs/specs/activity-deletion.md`, `docs/specs/activity-local-date.md`, `docs/specs/training-load.md`, `docs/specs/fitness-page.md`, `docs/specs/threshold-metrics.md`, `docs/specs/body-metrics.md`, `docs/specs/cadence-units.md`, `docs/specs/calendar-page.md`.
 
-**Garmin:** `docs/specs/garmin-activity-integration.md`, `docs/specs/garmin-sync-known-activities.md`, `docs/specs/garmin-activity-laps.md`, `docs/specs/garmin-activity-metrics.md`, `docs/specs/garmin-strength-exercise-sets.md`, `docs/specs/garmin-daily-health-metrics.md`, `docs/specs/garmin-sidecar-checks.md`, `docs/specs/garmin-sidecar-contract.md`, `docs/specs/garmin-sidecar-modules.md`.
+**Garmin:** `docs/specs/garmin-activity-integration.md`, `docs/specs/garmin-activity-laps.md`, `docs/specs/garmin-daily-health-metrics.md`.
 
 **Diet:** `docs/specs/diet-log.md`, `docs/specs/diet-coaching.md`, `docs/specs/daily-measurements.md`, `docs/specs/diet-progress-targets.md`, `docs/specs/calorie-breakdown.md`.
 

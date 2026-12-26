@@ -62,7 +62,7 @@ function namesFile(reference: string): boolean {
 /**
  * Backticked source paths. A command snippet such as
  * `scripts/agent.sh logs api`, a glob over `apps/web/**`, a placeholder such as
- * `apps/web/src/use<Name>.ts` and generated output such as `services/garmin/.venv`
+ * `apps/web/src/use<Name>.ts` and generated output such as `apps/web/.vite`
  * name no file a checkout carries, so the same rules the document guard uses
  * skip them here.
  */
@@ -168,7 +168,7 @@ describe("source paths", () => {
     );
     expect(SOURCE_PATHS).toContain("packages/shared/src/trainingLoad.ts");
     expect(SOURCE_PATHS).toContain("scripts/agent.sh");
-    expect(SOURCE_PATHS).toContain("services/garmin/app.py");
+    expect(SOURCE_PATHS).toContain("apps/api/src/garmin/push/mapping.ts");
     expect(SOURCE_PATHS).toContain("tools/benchmark/src/cli.ts");
   });
 

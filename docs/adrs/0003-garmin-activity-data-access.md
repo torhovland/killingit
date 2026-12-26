@@ -1,6 +1,6 @@
 # ADR 0003: Activity data access — Garmin via `python-garminconnect` (personal use)
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0070 (password-based integration removed)
 - **Date:** 2026-10-18
 - **Deciders:** torhovland
 
@@ -79,9 +79,7 @@ and strict non-serialization.
 - **Negative / limits:** unofficially supported; MFA accounts unsupported; the
   sidecar is a second process to deploy and operate.
 - **Follow-ups:** re-audit the ToS posture before any multi-user launch; revisit
-  an aggregator when demand justifies it. (The sidecar is now deployed by the
-  pipeline as a private Cloud Run service and invoked with an OIDC identity
-  token.)
+  an aggregator when demand justifies it. (The sidecar and its deployment were later removed by ADR 0070.)
 
 ## References
 

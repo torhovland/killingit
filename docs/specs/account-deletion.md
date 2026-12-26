@@ -43,8 +43,9 @@ behind.
 
 - No schema change. Every user-owned table references `users.id` with
   `ON DELETE CASCADE`, so deleting the `users` row removes the account and all
-  of its plans, activities, metrics, settings, credentials, analyses, replies,
-  reviews, questions, and LLM call logs in one statement.
+  of its plans, activities, metrics, settings, Garmin connection tokens and
+  queued pushes, analyses, replies, reviews, questions, and LLM call logs in one
+  statement.
 - `UserStore.deleteUser(sub)` performs the delete; an unknown subject is a
   no-op.
 - `DELETE /api/me` requires auth and returns `{ "deleted": true }`.

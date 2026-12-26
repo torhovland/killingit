@@ -403,26 +403,8 @@ describe("PlanRegenerationButtons", () => {
     expect(generation.start).not.toHaveBeenCalled();
   });
 
-  it("asks for both integrations when neither is set up", async () => {
+  it("asks for OpenRouter when it is not configured", async () => {
     stubApi({ hasSeason: false, garminConnected: false, llmConfigured: false });
-    renderButtons();
-
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "Set up Garmin and an OpenRouter API key",
-    );
-  });
-
-  it("asks only for Garmin when OpenRouter is configured", async () => {
-    stubApi({ hasSeason: false, garminConnected: false, llmConfigured: true });
-    renderButtons();
-
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "Set up Garmin in Settings before planning a new season.",
-    );
-  });
-
-  it("asks only for OpenRouter when Garmin is connected", async () => {
-    stubApi({ hasSeason: false, garminConnected: true, llmConfigured: false });
     renderButtons();
 
     expect((await screen.findByRole("status")).textContent).toBe(
@@ -430,7 +412,16 @@ describe("PlanRegenerationButtons", () => {
     );
   });
 
-  it("shows no setup notice when both integrations are ready", async () => {
+  it("shows no setup notice even without a live Garmin connection", async () => {
+    stubApi({ hasSeason: false, garminConnected: false, llmConfigured: true });
+    renderButtons();
+
+    await screen.findByRole("button", { name: "Plan a new season" });
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows no setup notice when the integrations are ready", async () => {
     stubApi({ hasSeason: false });
     renderButtons();
 

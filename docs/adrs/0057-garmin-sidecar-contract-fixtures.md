@@ -1,9 +1,9 @@
 # ADR 0057: Commit sidecar response fixtures and check them from both languages
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0070 (sidecar and its fixtures removed)
 - **Date:** 2026-11-14
 - **Deciders:** torhovland
-- **Related:** `docs/specs/garmin-sidecar-contract.md`, ADR 0055, issue #338
+- **Related:** `docs/specs/garmin-activity-integration.md`, ADR 0055, issue #338
 
 ## Context
 
@@ -25,12 +25,12 @@ the schemas still parse them.
 
 Commit the fixtures and check them from both sides.
 
-- `services/garmin/contract/{sync,metrics,daily}.json` hold each endpoint's
+- services/garmin/contract/{sync,metrics,daily}.json hold each endpoint's
   whole response body, built by the sidecar's own route handlers from raw
-  Garmin payloads kept in `services/garmin/contract_fixtures.py`.
-- `services/garmin/test_contract.py` re-runs the handlers and asserts equality,
+  Garmin payloads kept in services/garmin/contract_fixtures.py.
+- services/garmin/test_contract.py re-runs the handlers and asserts equality,
   so the sidecar's output is pinned byte for byte.
-- `apps/api/src/garmin/contract.test.ts` parses the same files through the
+- apps/api/src/garmin/contract.test.ts parses the same files through the
   client's own parsers (`syncGarminActivities` over `activitySchema`) plus
   `garminMetricsResponseSchema` and `garminDailyResponseSchema`, and asserts the
   parsed fields the app reads.
@@ -40,7 +40,7 @@ Commit the fixtures and check them from both sides.
 
 The Bun half lives in `apps/api` rather than `packages/shared` because the
 module that parses the sidecar body in production is
-`apps/api/src/garmin/client.ts`, and because the shared package holds the wire
+apps/api/src/garmin/client.ts, and because the shared package holds the wire
 contract without knowing which service produced it (ADR 0055). When this test
 fails, the failure belongs to the client's parse, next to the client.
 
@@ -54,7 +54,7 @@ fails, the failure belongs to the client's parse, next to the client.
   bugs or would hand-maintain a JSON-Schema export next to the Zod source. The
   sidecar would also gain a second source of truth for its own dicts (`TypedDict`
   or dataclasses that mirror the models) and a code-generation step in
-  `bun run check:garmin`. Most of the field renames this is meant to catch are
+  the removed sidecar check. Most of the field renames this is meant to catch are
   also caught by a fixture, at a fraction of the moving parts. Rejected.
 - **Call the sidecar from the Bun test at test time.** It needs Python, a
   virtualenv and FastAPI inside `bun run test`, and the CI `test` job would gain

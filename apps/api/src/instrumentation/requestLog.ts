@@ -50,6 +50,13 @@ function logLine(
   });
 }
 
+/** Hides the secret token Garmin's push webhook path carries. */
+function loggedPath(path: string): string {
+  return /^\/api\/garmin\/webhook\/[^/]+$/.test(path)
+    ? "/api/garmin/webhook/[redacted]"
+    : path;
+}
+
 /** A 5xx is our failure, a 4xx is the caller's, and the rest is routine. */
 function severityForStatus(status: number): LogSeverity {
   if (status >= 500) return "ERROR";
@@ -106,7 +113,7 @@ export function requestLogger(
       logLine(severity, "request", {
         requestId,
         method: c.req.method,
-        path: c.req.path,
+        path: loggedPath(c.req.path),
         status,
         durationMs: Math.round(performance.now() - startedAt),
         ...(error === null ? {} : { error }),
