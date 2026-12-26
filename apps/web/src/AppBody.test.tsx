@@ -172,6 +172,15 @@ describe("AppBody", () => {
     expect(onRetryQuestions).toHaveBeenCalledTimes(1);
   });
 
+  it("holds the athlete on the terms acceptance page until they accept", async () => {
+    renderBody({ gate: "terms", page: "calendar" });
+
+    expect(
+      (await screen.findByTestId("terms-acceptance-page")).textContent,
+    ).toContain("Review and accept the terms");
+    expect(screen.queryByTestId("page-outlet")).toBeNull();
+  });
+
   it("renders the survey while the gate holds the athlete", async () => {
     const { onAnswersSaved } = renderBody({ gate: "survey" });
     const user = userEvent.setup();

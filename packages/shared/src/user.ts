@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TERMS_VERSION, termsAcceptanceSchema } from "./terms.js";
 
 /**
  * The role of an account in this environment. The first account provisioned in
@@ -45,12 +46,15 @@ export const userSettingsUpdateSchema = z
     location: athleteLocationSchema.nullable().optional(),
     /** The athlete wants diet advice and a food log on the dashboard. */
     dietAdvice: z.boolean().optional(),
+    /** Accepts the current public terms of service; only true is accepted. */
+    acceptTerms: z.literal(true).optional(),
   })
   .refine(
     (value) =>
       value.timezone !== undefined ||
       value.location !== undefined ||
-      value.dietAdvice !== undefined,
+      value.dietAdvice !== undefined ||
+      value.acceptTerms !== undefined,
     {
       message: "Provide at least one setting",
       path: ["timezone"],
@@ -72,6 +76,13 @@ export const currentUserSchema = z.object({
   timezone: z.string().nullable().default(null),
   location: athleteLocationSchema.nullable().default(null),
   dietAdvice: z.boolean().default(false),
+  /** Whether the athlete accepted the current terms of service. */
+  terms: termsAcceptanceSchema.default({
+    version: null,
+    acceptedAt: null,
+    accepted: false,
+    requiredVersion: TERMS_VERSION,
+  }),
 });
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;

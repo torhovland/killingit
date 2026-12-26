@@ -1,8 +1,18 @@
-import type { AthleteLocation, UserRole } from "@killingit/shared";
+import {
+  TERMS_VERSION,
+  type AthleteLocation,
+  type UserRole,
+} from "@killingit/shared";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { users, type UserRow } from "../db/schema.js";
 import { configuredAdminSubject } from "./adminSubject.js";
+
+/** An account's recorded terms acceptance. */
+export interface StoredTerms {
+  version: string | null;
+  acceptedAt: Date | null;
+}
 
 /** An application account with its authorisation role. */
 export interface StoredUser {
@@ -15,6 +25,8 @@ export interface StoredUser {
   location: AthleteLocation | null;
   /** Whether the athlete wants a food log and diet advice. */
   dietAdvice: boolean;
+  /** The terms version the athlete accepted, if any. */
+  terms: StoredTerms;
   createdAt: Date;
 }
 
@@ -23,6 +35,8 @@ export interface UserSettingsPatch {
   timezone?: string | null | undefined;
   location?: AthleteLocation | null | undefined;
   dietAdvice?: boolean | undefined;
+  /** True records acceptance of the current terms version. */
+  acceptTerms?: boolean | undefined;
 }
 
 /**
@@ -70,6 +84,7 @@ function toStoredUser(row: UserRow): StoredUser {
           }
         : null,
     dietAdvice: row.dietAdvice,
+    terms: { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
     createdAt: row.createdAt,
   };
 }
@@ -179,6 +194,11 @@ export const dbUserStore: UserStore = {
   },
 
   async updateSettings(sub, update) {
+    const now = new Date();
+    const termColumns =
+      update.acceptTerms === true
+        ? { termsVersion: TERMS_VERSION, termsAcceptedAt: now }
+        : {};
     const [updated] = await db
       .update(users)
       .set({
@@ -187,7 +207,8 @@ export const dbUserStore: UserStore = {
           ? locationColumns(update.location)
           : {}),
         dietAdvice: update.dietAdvice,
-        updatedAt: new Date(),
+        ...termColumns,
+        updatedAt: now,
       })
       .where(eq(users.authSubject, sub))
       .returning();

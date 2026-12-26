@@ -70,6 +70,7 @@ function storeWithRole(role: UserRole): UserStore {
         timezone: null,
         location: null,
         dietAdvice: false,
+        terms: { version: null, acceptedAt: null },
         createdAt: new Date(0),
       }),
     getById: (id) =>
@@ -80,6 +81,7 @@ function storeWithRole(role: UserRole): UserStore {
         timezone: null,
         location: null,
         dietAdvice: false,
+        terms: { version: null, acceptedAt: null },
         createdAt: new Date(0),
       }),
     deleteUser: () => Promise.resolve(),
@@ -91,6 +93,7 @@ function storeWithRole(role: UserRole): UserStore {
         timezone: settings.timezone ?? null,
         location: settings.location ?? null,
         dietAdvice: false,
+        terms: { version: null, acceptedAt: null },
         createdAt: new Date(0),
       }),
   };

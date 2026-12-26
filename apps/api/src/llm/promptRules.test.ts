@@ -57,12 +57,29 @@ const DIET_PLANNING_PROMPT = promptRuleLiteral(
 ).replaceAll("${DEFAULT_DIET_GOAL}", DEFAULT_DIET_GOAL);
 
 describe("shared prompt composition", () => {
-  it("builds the global rules from the coach personality", () => {
+  it("builds the global rules from the coach personality and medical safety", () => {
     expect(
       missingFragments(GLOBAL_PROMPT_RULES, [
         promptRuleLiteral("COACH_PERSONALITY_RULES"),
+        promptRuleLiteral("MEDICAL_SAFETY_RULES"),
       ]),
     ).toEqual([]);
+  });
+
+  it("handles warning signs by directing the athlete to medical help", () => {
+    const rule = promptRuleLiteral("MEDICAL_SAFETY_RULES");
+    for (const warning of [
+      "chest pain",
+      "fainting",
+      "loss of consciousness",
+      "serious injury",
+      "difficulty breathing",
+      "do not diagnose",
+      "do not suggest a workout, test or training plan",
+      "seek help from a doctor or emergency services now",
+    ]) {
+      expect(rule).toContain(warning);
+    }
   });
 
   it("builds the plan rules from the fragments every plan prompt needs", () => {

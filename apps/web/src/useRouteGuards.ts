@@ -60,6 +60,7 @@ export function useRouteGuards({
       ? surveyGate({
           page,
           surveyRequired,
+          termsAccepted: user?.terms.accepted ?? true,
           isAdmin,
           rolePending: signedIn && loadingUser,
         })

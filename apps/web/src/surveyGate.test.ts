@@ -10,6 +10,7 @@ describe("survey gate", () => {
           expect(
             surveyGate({
               page,
+              termsAccepted: true,
               surveyRequired: false,
               isAdmin,
               rolePending,
@@ -20,11 +21,26 @@ describe("survey gate", () => {
     }
   });
 
+  it("holds every page until the athlete accepts the current terms", () => {
+    for (const page of PAGES) {
+      expect(
+        surveyGate({
+          page,
+          surveyRequired: false,
+          termsAccepted: false,
+          isAdmin: true,
+          rolePending: false,
+        }),
+      ).toBe("terms");
+    }
+  });
+
   it("sends an athlete with an unanswered question to the survey", () => {
     for (const page of PAGES.filter((entry) => entry !== "admin")) {
       expect(
         surveyGate({
           page,
+          termsAccepted: true,
           surveyRequired: true,
           isAdmin: false,
           rolePending: false,
@@ -37,6 +53,7 @@ describe("survey gate", () => {
     expect(
       surveyGate({
         page: "admin",
+        termsAccepted: true,
         surveyRequired: true,
         isAdmin: true,
         rolePending: false,
@@ -48,6 +65,7 @@ describe("survey gate", () => {
     expect(
       surveyGate({
         page: "admin",
+        termsAccepted: true,
         surveyRequired: true,
         isAdmin: false,
         rolePending: true,
@@ -56,6 +74,7 @@ describe("survey gate", () => {
     expect(
       surveyGate({
         page: "admin",
+        termsAccepted: true,
         surveyRequired: true,
         isAdmin: false,
         rolePending: false,
@@ -70,5 +89,6 @@ describe("survey gate", () => {
     // A rejected wide page must not widen the survey that replaced it.
     expect(panelWidthClass("survey", "calendar")).toBe("max-w-5xl");
     expect(panelWidthClass("wait", "calendar")).toBe("max-w-5xl");
+    expect(panelWidthClass("terms", "calendar")).toBe("max-w-5xl");
   });
 });

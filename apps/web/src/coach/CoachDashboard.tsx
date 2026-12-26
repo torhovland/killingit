@@ -17,6 +17,7 @@ import { useCoachQuestion } from "./useCoachQuestion";
 import { useCoachReviews } from "./useCoachReviews";
 import { useStatuses } from "../useStatuses";
 import { Button } from "../components/Button";
+import { Card } from "../components/Card";
 
 interface CoachDashboardProps {
   /** Increment when athlete answers change so the plan refreshes. */
@@ -133,6 +134,20 @@ export function CoachDashboard({ planRefreshKey }: CoachDashboardProps) {
           Error: {errorMessage}
         </p>
       )}
+
+      <Card
+        as="section"
+        className="flex flex-col gap-1 p-3"
+        data-testid="ai-coach-disclosure"
+      >
+        <p className="text-base font-medium">AI coach — not medical advice</p>
+        <p className="text-base text-muted-foreground">
+          Your coach is AI and can be wrong. It does not diagnose or treat
+          medical conditions. If you have chest pain, faint, lose consciousness,
+          have difficulty breathing, or think you are seriously injured, stop
+          and seek medical help from a doctor or emergency services.
+        </p>
+      </Card>
 
       <FoodLogSection enabled={dietAdvice} onLogged={bumpPlan} />
 

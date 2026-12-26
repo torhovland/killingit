@@ -26,6 +26,15 @@ describe("PrivacyPolicyPage", () => {
     expect(html).toContain("Yr.no");
     expect(html).toContain("Auth0");
     expect(html).toContain("Sentry");
+    expect(html).toContain("AI coaching, consent and health safety");
+    expect(html).toContain(
+      "Your coach is AI, not a human, and it is not medical advice.",
+    );
+    expect(html).toContain("withdraw AI consent at any time in Settings");
+    expect(html).toContain("hosted in the United States");
+    expect(html).toContain("30 days");
+    expect(html).toContain("JSON export");
+    expect(html).toContain("report abuse");
   });
 
   it("explains browser storage, deletion, rights and contact", () => {

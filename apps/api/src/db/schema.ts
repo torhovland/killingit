@@ -111,6 +111,10 @@ export const users = pgTable(
     // The athlete asked for diet advice: the dashboard shows the food log and
     // every coach prompt receives the meal context.
     dietAdvice: boolean("diet_advice").notNull().default(false),
+    // The terms version the athlete accepted and when; both null until they
+    // accept the current public terms.
+    termsVersion: text("terms_version"),
+    termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -118,6 +122,10 @@ export const users = pgTable(
     check(
       "users_location_check",
       sql`(${table.latitude} is null and ${table.longitude} is null) or (${table.latitude} is not null and ${table.longitude} is not null)`,
+    ),
+    check(
+      "users_terms_check",
+      sql`(${table.termsVersion} is null and ${table.termsAcceptedAt} is null) or (${table.termsVersion} is not null and ${table.termsAcceptedAt} is not null)`,
     ),
   ],
 );

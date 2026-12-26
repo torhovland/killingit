@@ -64,6 +64,12 @@ export function CoachPlanSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="text-2xl font-semibold">Your plan</h2>
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="coach-ai-label"
+          >
+            AI-generated coaching · Not medical advice
+          </p>
           <p className="text-base text-muted-foreground">
             {plan.data?.generatedAt
               ? `Generated ${formatDateTime(plan.data.generatedAt, timeZone)}`

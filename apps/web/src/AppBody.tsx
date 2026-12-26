@@ -8,6 +8,9 @@ import { PlanGenerationProvider } from "./plan/PlanGenerationProvider";
 import { SignInPage } from "./SignInPage";
 import { GarminCallbackPage } from "./garmin/GarminCallbackPage";
 import { PrivacyPolicyPage } from "./privacy/PrivacyPolicyPage";
+import { ReportAbusePage } from "./reportAbuse/ReportAbusePage";
+import { TermsAcceptancePage } from "./terms/TermsAcceptancePage";
+import { TermsPage } from "./terms/TermsPage";
 import { Button } from "./components/Button";
 import { cn } from "./components/cn";
 import type { Page, PublicPage } from "./navigation";
@@ -67,6 +70,10 @@ export function AppBody(props: AppBodyProps) {
       <PlanGenerationProvider>
         {publicPage === "privacy" ? (
           <PrivacyPolicyPage />
+        ) : publicPage === "terms" ? (
+          <TermsPage />
+        ) : publicPage === "reportAbuse" ? (
+          <ReportAbusePage />
         ) : publicPage === "oauth2" ? (
           <GarminCallbackPage />
         ) : (
@@ -126,6 +133,9 @@ function renderBody({
         </Button>
       </section>
     );
+  }
+  if (gate === "terms") {
+    return <TermsAcceptancePage />;
   }
   if (gate === "survey") {
     return <CoachingSurveyPage onAnswersSaved={onAnswersSaved} />;

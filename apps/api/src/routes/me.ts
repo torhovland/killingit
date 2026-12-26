@@ -1,4 +1,9 @@
-import { currentUserSchema, userSettingsUpdateSchema } from "@killingit/shared";
+import {
+  TERMS_VERSION,
+  currentUserSchema,
+  hasAcceptedTerms,
+  userSettingsUpdateSchema,
+} from "@killingit/shared";
 import { zValidator } from "../http/validation.js";
 import { Hono } from "hono";
 import { getAthlete, getUser } from "../auth/middleware.js";
@@ -11,6 +16,12 @@ function toCurrentUser(sub: string, user: StoredUser) {
     timezone: user.timezone,
     location: user.location,
     dietAdvice: user.dietAdvice,
+    terms: {
+      version: user.terms.version,
+      acceptedAt: user.terms.acceptedAt?.toISOString() ?? null,
+      accepted: hasAcceptedTerms(user.terms),
+      requiredVersion: TERMS_VERSION,
+    },
   });
 }
 
@@ -27,11 +38,13 @@ export function createMeRoute(users: UserStore): Hono {
     })
     .patch("/", zValidator("json", userSettingsUpdateSchema), async (c) => {
       const identity = getAthlete(c);
-      const { timezone, location, dietAdvice } = c.req.valid("json");
+      const { timezone, location, dietAdvice, acceptTerms } =
+        c.req.valid("json");
       const user = await users.updateSettings(identity.sub, {
         timezone,
         location,
         dietAdvice,
+        acceptTerms,
       });
       return c.json(toCurrentUser(identity.sub, user));
     })

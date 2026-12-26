@@ -20,6 +20,14 @@ describe("AppFooter", () => {
 
     const link = screen.getByRole("link", { name: "Privacy policy" });
     expect(link.getAttribute("href")).toBe("/privacy");
+    expect(
+      screen
+        .getByRole("link", { name: "Terms of service" })
+        .getAttribute("href"),
+    ).toBe("/terms");
+    expect(
+      screen.getByRole("link", { name: "Report abuse" }).getAttribute("href"),
+    ).toBe("/report-abuse");
     expect(screen.getByTestId("app-footer").tagName).toBe("FOOTER");
   });
 

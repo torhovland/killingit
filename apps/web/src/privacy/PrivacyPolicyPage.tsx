@@ -30,9 +30,51 @@ export function PrivacyPolicyPage() {
         have. It applies to the app at killingit.hovland.co.
       </p>
 
+      <PrivacyAiSection />
       <PrivacyDataSections />
       <PrivacyRightsSections />
     </main>
+  );
+}
+
+function PrivacyAiSection() {
+  return (
+    <section
+      aria-labelledby="ai-coaching"
+      className="flex flex-col gap-3 rounded border border-primary/30 bg-card p-4"
+    >
+      <h2 id="ai-coaching" className="text-2xl font-semibold">
+        AI coaching, consent and health safety
+      </h2>
+      <p className="text-base text-foreground">
+        <strong>
+          Your coach is AI, not a human, and it is not medical advice.
+        </strong>{" "}
+        It can be wrong or incomplete. If you have chest pain, faint, lose
+        consciousness, have difficulty breathing, or think you are seriously
+        injured or unwell, stop training and seek help from a doctor or
+        emergency services.
+      </p>
+      <p className="text-base text-muted-foreground">
+        AI coaching is optional and is off until you separately opt in. With
+        your consent, Killing It sends the data a coaching request needs —
+        survey answers, notes, comments, training and health data, meals and
+        meal photos, and local weather and daylight — to OpenRouter, which
+        forwards it to the AI model provider selected for that request. That
+        provider is a third party whose own terms apply. The data is used only
+        to generate and revise plans, analyse activities, write replies and
+        reviews, read athlete-entered measurements and events, and estimate meal
+        nutrition.
+      </p>
+      <p className="text-base text-muted-foreground">
+        You can withdraw AI consent at any time in Settings. Withdrawal takes
+        effect immediately, stops new AI requests and cancels a coach run in
+        progress. Activities, the calendar and fitness charts continue to work
+        without AI consent, and the app explains where coaching would appear. We
+        record the consent wording version, when you gave it and when you
+        withdrew it, and ask again if the wording changes in a way that matters.
+      </p>
+    </section>
   );
 }
 
@@ -52,7 +94,9 @@ function PrivacyDataSections() {
             the account identifier from Auth0, your name, email address and
             profile photo when your sign-in provider shares them, your role,
             time zone, optional home location, diet-advice setting, coaching
-            survey answers, goals and events.
+            survey answers, goals and events, the version of the terms of
+            service you accepted and when, and the version and times of your AI
+            consent and any withdrawal.
           </li>
           <li>
             <strong className="text-foreground">Training and health:</strong>{" "}
@@ -155,7 +199,10 @@ function PrivacyDataSections() {
             <strong className="text-foreground">Hosting providers</strong>:
             Google Cloud Run runs the API, Neon hosts the PostgreSQL database,
             Cloudflare Pages serves the web app, and Sentry stores error
-            reports. These providers process data on our behalf.
+            reports. These providers process data on our behalf. The API and
+            database are hosted in the United States today, so using the app
+            transfers your data outside the European Economic Area under these
+            providers' contractual data-protection commitments.
           </li>
         </ul>
         <p className="text-base text-muted-foreground">
@@ -196,17 +243,28 @@ function PrivacyRightsSections() {
           Retention and account deletion
         </h2>
         <p className="text-base text-muted-foreground">
-          Your account data is kept while your account is active. You can delete
-          your account from Settings at any time. Deleting the account
-          permanently removes the app's records for you, including plans,
-          activities, measurements, meals and photos, connection tokens and API
-          keys, analyses, replies, reviews and LLM call logs, and signs you out.
-          An uploaded FIT file is processed to extract its activity data and is
-          not kept as a separate stored file. The Auth0 identity remains with
-          Auth0; signing in again creates a new, empty account. Contact the
-          operator if you also want the Auth0 identity removed. Infrastructure
-          backups and provider logs may retain copies for a limited period under
-          the providers' own retention rules.
+          Your account data is kept while your account is active. Prompt-log
+          rows containing prompt and response text are kept for 30 days and are
+          then deleted automatically; aggregate AI cost totals are kept without
+          the prompt text. You can download a JSON export of your data from
+          Settings, including plans, analyses, replies, reviews, activities and
+          measurements, but never passwords, API keys or connection tokens.
+          Disconnecting Garmin stops collection and revokes the connection;
+          synced Garmin data and derived plans remain until you choose Delete
+          Garmin data in Settings.
+        </p>
+        <p className="text-base text-muted-foreground">
+          You can delete your account from Settings at any time. Deletion first
+          asks Garmin to revoke the connection; if that fails, local deletion
+          still completes. Deleting the account permanently removes the app's
+          records for you, including plans, activities, measurements, meals and
+          photos, connection tokens and API keys, analyses, replies, reviews and
+          LLM call logs, and signs you out. An uploaded FIT file is processed to
+          extract its activity data and is not kept as a separate stored file.
+          The Auth0 identity remains with Auth0; signing in again creates a new,
+          empty account. Contact the operator if you also want the Auth0
+          identity removed. Infrastructure backups and provider logs may retain
+          copies for a limited period under the providers' own retention rules.
         </p>
       </section>
 
@@ -231,10 +289,10 @@ function PrivacyRightsSections() {
         <p className="text-base text-muted-foreground">
           Depending on where you live, you may have the right to access,
           correct, export or delete your personal data, or to object to or
-          restrict its processing. You can update much of your data in Settings
-          and delete your account there; for other requests, contact the
-          operator. You also have the right to complain to your data protection
-          authority.
+          restrict its processing. You can update much of your data in Settings,
+          export a copy of your data there, and delete your account there; for
+          other requests, contact the operator. You also have the right to
+          complain to your data protection authority.
         </p>
       </section>
 
@@ -261,7 +319,11 @@ function PrivacyRightsSections() {
           >
             github.com/torhovland/killingit
           </a>
-          .
+          . To report abuse, follow the{" "}
+          <a href="/report-abuse" className={linkClass}>
+            report abuse
+          </a>{" "}
+          instructions.
         </p>
       </section>
     </>
