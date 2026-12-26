@@ -1,4 +1,5 @@
 import "./config.js";
+import { TERMS_VERSION } from "@killingit/shared";
 import { db } from "../src/db/index.js";
 import { llmModelSync, users } from "../src/db/schema.js";
 import { makePlan, PLAN_WEEK_START } from "../integration/planFixture.js";
@@ -25,6 +26,8 @@ export interface SeedOptions {
   plan?: boolean;
   /** Whether the athlete has opted in to the food log. */
   dietAdvice?: boolean;
+  /** Whether the seeded athlete has accepted the current terms. */
+  acceptTerms?: boolean;
 }
 
 const QUESTION_PROMPT = "What are you training for this season?";
@@ -39,6 +42,7 @@ export async function seedE2eState(
     newQuestion = false,
     plan = false,
     dietAdvice = true,
+    acceptTerms = true,
   } = options;
 
   await truncateAllTables();
@@ -54,6 +58,8 @@ export async function seedE2eState(
       role: "admin",
       timezone: "UTC",
       dietAdvice,
+      termsVersion: acceptTerms ? TERMS_VERSION : null,
+      termsAcceptedAt: acceptTerms ? new Date() : null,
     })
     .returning();
   if (!user) {
