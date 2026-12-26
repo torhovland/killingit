@@ -201,6 +201,7 @@ export interface TestAppOptions {
   reportError?: AppDependencies["reportError"];
   loadActivities?: (userId: number) => Promise<ActivityFeed>;
   loadStoredFeed?: AppDependencies["loadStoredFeed"];
+  recordUploadedActivity?: AppDependencies["recordUploadedActivity"];
   loadActivityFeedback?: AppDependencies["loadActivityFeedback"];
   loadActivityTrainingLoads?: AppDependencies["loadActivityTrainingLoads"];
   estimateManualTss?: AppDependencies["estimateManualTss"];
@@ -299,6 +300,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
     loadStoredFeed:
       options.loadStoredFeed ??
       (() => Promise.resolve({ model: null, activities: [] })),
+    recordUploadedActivity: options.recordUploadedActivity,
     loadActivityFeedback:
       options.loadActivityFeedback ?? (() => Promise.resolve(new Map())),
     loadActivityTrainingLoads:

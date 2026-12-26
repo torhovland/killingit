@@ -271,6 +271,7 @@ async function saveStoredActivities(
   synced: readonly Activity[],
   deletedIds: ReadonlySet<string> = new Set(),
   stored: readonly StoredActivityPreview[] = [],
+  source: "garmin" | "upload" = "garmin",
 ): Promise<void> {
   const now = new Date();
   const storedById = new Map(
@@ -279,7 +280,13 @@ async function saveStoredActivities(
   const rows = synced
     .filter((activity) => !deletedIds.has(String(activity.id)))
     .map((activity) =>
-      toActivityRow(userId, activity, now, storedById.get(String(activity.id))),
+      toActivityRow(
+        userId,
+        activity,
+        now,
+        storedById.get(String(activity.id)),
+        source,
+      ),
     );
   const deletedActivityIds = [...deletedIds]
     .map(Number)
@@ -329,7 +336,25 @@ export async function recordGarminActivity(
     [activity],
     deletedIds,
     stored === undefined ? [] : [stored],
+    "garmin",
   );
+}
+
+/**
+ * Stores one activity decoded from an uploaded FIT file. Its id is derived
+ * from the file bytes, so re-uploading the same file updates the row instead
+ * of duplicating it. A locally deleted upload stays deleted.
+ */
+export async function recordUploadedActivity(
+  userId: number,
+  activity: Activity,
+): Promise<boolean> {
+  const deletedIds = await loadDeletedActivityIds(userId, "upload");
+  if (deletedIds.has(String(activity.id))) {
+    return false;
+  }
+  await saveStoredActivities(userId, [activity], deletedIds, [], "upload");
+  return true;
 }
 
 async function loadStoredChannels(
@@ -434,12 +459,14 @@ function toActivityRow(
   userId: number,
   activity: Activity,
   now: Date,
-  stored?: StoredChannels,
+  stored: StoredChannels | undefined,
+  source: "garmin" | "upload",
 ): NewActivityRow {
   const preview = summarizeActivity(activity, stored);
   return {
     userId,
     activityId: activity.id,
+    source,
     name: preview.name,
     type: preview.type,
     startDate: new Date(preview.startDate),

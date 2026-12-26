@@ -14,6 +14,7 @@ import {
   todayQuerySchema,
   todayWithTimezoneQuerySchema,
 } from "../../http/query.js";
+import { createActivityUploadHandler } from "./activityUpload.js";
 import { createCoachQuestionHandlers } from "./coachQuestions.js";
 import { createCommentHandlers } from "./comments.js";
 import { resolveCoachingDependencies } from "./dependencies.js";
@@ -40,6 +41,7 @@ export function createCoachingRoute(deps: ResolvedAppDependencies): Hono {
   const comments = createCommentHandlers(resolved);
   const reviews = createReviewHandlers(resolved);
   const manual = createManualActivityHandlers(resolved);
+  const upload = createActivityUploadHandler(resolved);
   const questions = createCoachQuestionHandlers(resolved);
   const notes = createWeeklyNoteHandlers(resolved);
 
@@ -53,6 +55,11 @@ export function createCoachingRoute(deps: ResolvedAppDependencies): Hono {
       "/activities",
       zValidator("query", activityFeedQuerySchema),
       async (c) => feed.activities(c, c.req.valid("query")),
+    )
+    .post(
+      "/activities/upload",
+      zValidator("query", todayWithTimezoneQuerySchema),
+      async (c) => upload.upload(c, c.req.valid("query")),
     )
     .post(
       "/activities/:activityId/comments",

@@ -121,6 +121,19 @@ afterEach(() => {
 });
 
 describe("ActivitiesPage", () => {
+  it("places the FIT upload above the manual activity form", async () => {
+    stubActivitiesServer();
+    renderPage();
+
+    const upload = await screen.findByRole("heading", {
+      name: "Import FIT activity files",
+    });
+    const manual = screen.getByText("Manual activity");
+    expect(
+      upload.compareDocumentPosition(manual) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("confirms a manual activity deletion in one dialog", async () => {
     const user = userEvent.setup();
     const server = stubActivitiesServer();

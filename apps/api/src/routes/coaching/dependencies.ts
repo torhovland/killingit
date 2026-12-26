@@ -14,6 +14,7 @@ import {
 import {
   loadStoredActivityFeed,
   MAX_ANALYZED_ACTIVITIES,
+  recordUploadedActivity,
 } from "../../coaching/activityStore.js";
 import {
   answerCoachingQuestion,
@@ -82,6 +83,7 @@ export interface ResolvedCoachingDependencies {
     timezone?: string,
   ) => Promise<ActivityFeed>;
   loadStoredFeed: typeof loadStoredActivityFeed;
+  saveUploaded: typeof recordUploadedActivity;
   loadFeedback: typeof loadActivityFeedback;
   loadActivityTrainingLoads: typeof loadUserActivityTrainingLoads;
   estimateTss: typeof estimateManualActivityTss;
@@ -136,6 +138,7 @@ function activityDependencies(deps: ResolvedAppDependencies) {
   return {
     loadActivities,
     loadStoredFeed: deps.loadStoredFeed ?? loadStoredActivityFeed,
+    saveUploaded: deps.recordUploadedActivity ?? recordUploadedActivity,
     loadFeedback: deps.loadActivityFeedback ?? loadActivityFeedback,
     loadActivityTrainingLoads:
       deps.loadActivityTrainingLoads ?? loadUserActivityTrainingLoads,

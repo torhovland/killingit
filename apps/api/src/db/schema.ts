@@ -77,7 +77,8 @@ const THRESHOLD_KINDS = [
   "stress",
   "other",
 ] as const;
-const ACTIVITY_DELETION_SOURCES = ["garmin", "manual"] as const;
+const ACTIVITY_SOURCES = ["garmin", "upload"] as const;
+const ACTIVITY_DELETION_SOURCES = ["garmin", "manual", "upload"] as const;
 const COACH_REPLY_KINDS = [
   "activity_comment",
   "weekly_note",
@@ -632,6 +633,10 @@ export const activities = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     // Garmin activity ids are ~2.5e10, beyond a 32-bit integer.
     activityId: bigint("activity_id", { mode: "number" }).notNull(),
+    /** Where the activity came from: a Garmin push or an uploaded FIT file. */
+    source: text("source", { enum: ACTIVITY_SOURCES })
+      .notNull()
+      .default("garmin"),
     name: text("name").notNull(),
     type: text("type").notNull(),
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
@@ -664,6 +669,7 @@ export const activities = pgTable(
       table.userId,
       table.startDate,
     ),
+    check("activities_source_check", sqlInList(table.source, ACTIVITY_SOURCES)),
   ],
 );
 

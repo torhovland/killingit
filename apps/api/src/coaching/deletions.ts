@@ -11,11 +11,13 @@ import {
 } from "../db/schema.js";
 
 /** Where a deleted activity came from. Mirrors `activity_deletions.source`. */
-export type ActivitySource = "garmin" | "manual";
+export type ActivitySource = "garmin" | "manual" | "upload";
 
 /**
- * Hides a synced Garmin activity from the athlete's coaching view. The activity
- * still exists in Garmin Connect; the next sync simply filters it out.
+ * Hides an imported activity from the athlete's coaching view. Garmin keeps
+ * its copy; an upload is removed, and its tombstone stops the same file from
+ * being imported again. The activity row records its source, so the tombstone
+ * preserves whether it arrived from Garmin or an uploaded file.
  */
 export async function deleteImportedActivity(
   userId: number,
@@ -23,11 +25,12 @@ export async function deleteImportedActivity(
 ): Promise<void> {
   const now = new Date();
   await db.transaction(async (tx) => {
+    const source = await storedActivitySource(tx, userId, activityId);
     await tx
       .insert(activityDeletions)
       .values({
         userId,
-        source: "garmin",
+        source,
         activityId,
         createdAt: now,
         updatedAt: now,
@@ -41,6 +44,25 @@ export async function deleteImportedActivity(
       });
     await deleteSyncedActivityWork(tx, userId, activityId);
   });
+}
+
+async function storedActivitySource(
+  tx: DbTransaction,
+  userId: number,
+  activityId: string,
+): Promise<ActivitySource> {
+  const numericId = Number(activityId);
+  if (!Number.isInteger(numericId)) {
+    return "garmin";
+  }
+  const rows = await tx
+    .select({ source: activities.source })
+    .from(activities)
+    .where(
+      and(eq(activities.userId, userId), eq(activities.activityId, numericId)),
+    )
+    .limit(1);
+  return rows[0]?.source ?? "garmin";
 }
 
 /**

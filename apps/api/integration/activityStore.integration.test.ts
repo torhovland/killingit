@@ -1,11 +1,15 @@
 import "./setup.js";
 import { describe, expect, it } from "bun:test";
 import type { Activity } from "@killingit/shared";
+import { and, eq } from "drizzle-orm";
 import {
   loadStoredActivityFeed,
   recordGarminActivity,
+  recordUploadedActivity,
 } from "../src/coaching/activityStore.js";
 import { deleteImportedActivity } from "../src/coaching/deletions.js";
+import { db } from "../src/db/index.js";
+import { activities, activityDeletions } from "../src/db/schema.js";
 import { saveAnalysis } from "../src/llm/analysisStore.js";
 import {
   createActivityComment,
@@ -244,6 +248,44 @@ describe("stored activity rows", () => {
     });
     expect(await countRows("activities")).toBe(0);
     expect(await countRows("activity_analyses")).toBe(0);
+  });
+
+  it("stores uploaded activities with their source and keeps them deleted", async () => {
+    const user = await dbUserStore.ensureUser("auth0|activity-upload");
+    const id = 1_000_000_000_000_001;
+    const uploaded = syncedActivity(id, "2026-10-01T07:00:00Z", "Old ride");
+
+    expect(await recordUploadedActivity(user.id, uploaded)).toBe(true);
+    expect(
+      await recordUploadedActivity(user.id, {
+        ...uploaded,
+        name: "Renamed old ride",
+      }),
+    ).toBe(true);
+
+    const [row] = await db
+      .select({ source: activities.source })
+      .from(activities)
+      .where(
+        and(eq(activities.userId, user.id), eq(activities.activityId, id)),
+      );
+    expect(row?.source).toBe("upload");
+    expect((await loadStoredActivityFeed(user.id)).activities).toHaveLength(1);
+
+    await deleteImportedActivity(user.id, String(id));
+
+    const [tombstone] = await db
+      .select({ source: activityDeletions.source })
+      .from(activityDeletions)
+      .where(
+        and(
+          eq(activityDeletions.userId, user.id),
+          eq(activityDeletions.activityId, String(id)),
+        ),
+      );
+    expect(tombstone?.source).toBe("upload");
+    expect(await recordUploadedActivity(user.id, uploaded)).toBe(false);
+    expect((await loadStoredActivityFeed(user.id)).activities).toEqual([]);
   });
 
   it("attaches the stored analysis and athlete comment to the feed", async () => {

@@ -9,18 +9,18 @@
 ## Goal
 
 Let an athlete remove an activity from their coaching view, whether it was
-imported from Garmin or entered manually. Removing it also removes its saved
-comment and coach reply and starts a plan revision so the coach no longer treats
-the activity as completed training.
+imported from Garmin, uploaded as a FIT file, or entered manually. Removing it
+also removes its saved comment and coach reply and starts a plan revision so
+the coach no longer treats the activity as completed training.
 
 ## Scope
 
 ### In scope
 
-1. **Imported activities (Garmin).** Deleting an imported activity hides it from
-   the activity feed and from plan generation. Garmin Connect is the source of
-   truth and is not modified: the next sync returns the activity again, so the
-   app stores a per-user tombstone and filters it out.
+1. **Imported activities (Garmin or uploaded FIT).** Deleting an imported
+   activity hides it from the activity feed and from plan generation. The stored
+   row's source decides the tombstone (`garmin` or `upload`). Garmin Connect is
+   not modified, and an uploaded file stays deleted if it is uploaded again.
 2. **Manual activities.** Deleting a manual activity removes its
    `manual_activities` row.
 3. **Associated input.** Deletion removes the athlete's comment and the coach's
@@ -45,14 +45,14 @@ the activity as completed training.
 
 ### `activity_deletions`
 
-| column        | type                 | notes                                   |
-| ------------- | -------------------- | --------------------------------------- |
-| `id`          | serial               | primary key                             |
-| `user_id`     | integer              | FK to `users`, cascade on user deletion |
-| `source`      | `garmin` \| `manual` | where the deleted activity came from    |
-| `activity_id` | text                 | Garmin id or manual activity id         |
-| `created_at`  | timestamptz          | default now                             |
-| `updated_at`  | timestamptz          | default now                             |
+| column        | type                             | notes                                   |
+| ------------- | -------------------------------- | --------------------------------------- |
+| `id`          | serial                           | primary key                             |
+| `user_id`     | integer                          | FK to `users`, cascade on user deletion |
+| `source`      | `garmin` \| `manual` \| `upload` | where the deleted activity came from    |
+| `activity_id` | text                             | Garmin id or manual activity id         |
+| `created_at`  | timestamptz                      | default now                             |
+| `updated_at`  | timestamptz                      | default now                             |
 
 Unique `(user_id, source, activity_id)` keeps deletion idempotent. For manual
 activities the row is deleted from `manual_activities`; the tombstone remains
@@ -66,8 +66,10 @@ take `today` (required) and `timezone` (optional) as query parameters and return
 `{ message, reply: null }` so the existing client save-response parser works.
 
 - `DELETE /api/coaching/activities/:activityId`
-  - Records a `garmin` deletion (idempotent), clears the activity's comment and
-    coach reply, and triggers plan generation.
+  - Records the stored row's source as the deletion (idempotent, defaulting to
+    `garmin` when no row remains), clears the activity's comment and coach
+    reply, and triggers plan generation. Garmin syncs and FIT uploads filter out
+    their own source's tombstones.
 - `DELETE /api/coaching/activities/manual/:id`
   - Deletes the row if it belongs to the user (404 otherwise), records a
     `manual` deletion, clears attached feedback, and triggers plan generation.

@@ -47,7 +47,9 @@ columns it needs, and let the sample preview and GPS route load on demand.
 ### Storage
 
 - `activities` is keyed by `(user_id, activity_id)` and cascades on account
-  deletion.
+  deletion. Its `source` column records whether the row came from a Garmin push
+  or an uploaded FIT file (`garmin` or `upload`); existing rows default to
+  `garmin`.
 - A sync writes only the activities in its own sync window, upserting each row
   and its preview. It no longer rewrites the whole history.
 - A Garmin summary push can arrive after or before its details push; an upsert
