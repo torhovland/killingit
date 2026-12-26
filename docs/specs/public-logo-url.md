@@ -13,8 +13,9 @@ services that require a raster image no larger than 300x300 pixels.
 
 ### In scope
 
-1. `apps/web/public/logo.png` is a 300x300 8-bit RGBA PNG rasterized from
-   `apps/web/public/logo.svg`.
+1. `apps/web/public/logo.png` is a 300x300 8-bit RGBA PNG based on
+   `apps/web/public/logo.svg`, with a cobalt (`#1B2C86`) outline so the mark
+   stays visible on a white background.
 2. Vite copies `public/` into the static build, so Cloudflare Pages serves the
    file without authentication at the site root:
    - production: `https://killingit.hovland.co/logo.png`
