@@ -55,7 +55,10 @@ asks for, receives or stores a Garmin password.
    when connected. Disconnect calls Garmin's registration removal endpoint
    best-effort and always deletes local tokens, queued pushes and OAuth states.
 7. The web `/oauth2` callback page forwards the code and state to the API and
-   returns to Settings.
+   returns to Settings. Because Garmin's `code` and `state` query params look
+   like an Auth0 login callback, the Auth0 provider sets
+   `skipRedirectCallback` on that path so it keeps the existing session instead
+   of trying to exchange the Garmin code with Auth0.
 8. The activity feed reads stored activities instead of pulling Garmin. The
    old Python sidecar, its deploy and CI jobs, password routes and
    `GARMIN_SIDECAR_*` configuration are removed.
@@ -103,6 +106,7 @@ asks for, receives or stores a Garmin password.
 - Integration tests cover the migration dropping stored passwords, inbox
   deduplication, processing a pushed activity, payload clearing and disconnect
   cleanup.
-- Web tests cover Connect/Disconnect/unavailable states and the callback page.
+- Web tests cover Connect/Disconnect/unavailable states, the callback page and
+  Auth0 skipping its redirect callback on `/oauth2`.
 - `bun run typecheck`, `bun run lint`, `bun run format`, `bun run check:unused`,
   `bun run test`, `bun run test:integration` and `bun run test:e2e` pass.

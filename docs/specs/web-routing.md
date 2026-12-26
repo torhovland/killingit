@@ -15,23 +15,26 @@ ternary chain.
 
 ## Routes
 
-| Page                    | Path             |
-| ----------------------- | ---------------- |
-| Coach                   | `/coach`         |
-| Diet                    | `/diet`          |
-| Fitness                 | `/fitness`       |
-| Calendar                | `/calendar`      |
-| Activities              | `/activities`    |
-| Season review           | `/season-review` |
-| Survey                  | `/survey`        |
-| AI costs                | `/costs`         |
-| Settings                | `/settings`      |
-| Admin                   | `/admin`         |
-| Privacy policy (public) | `/privacy`       |
+| Page                           | Path             |
+| ------------------------------ | ---------------- |
+| Coach                          | `/coach`         |
+| Diet                           | `/diet`          |
+| Fitness                        | `/fitness`       |
+| Calendar                       | `/calendar`      |
+| Activities                     | `/activities`    |
+| Season review                  | `/season-review` |
+| Survey                         | `/survey`        |
+| AI costs                       | `/costs`         |
+| Settings                       | `/settings`      |
+| Admin                          | `/admin`         |
+| Privacy policy (public)        | `/privacy`       |
+| Garmin OAuth callback (public) | `/oauth2`        |
 
-The privacy policy is the one public route: it lives outside the signed-in
-`Page` type and the account menu, and the guards never redirect it to `/coach`
-or `/survey`. See `docs/specs/privacy-policy.md`.
+Public routes live outside the signed-in `Page` type and the account menu, and
+the guards never redirect them to `/coach` or `/survey`. `/privacy` is the
+privacy policy (`docs/specs/privacy-policy.md`); `/oauth2` receives Garmin's
+OAuth redirect and forwards it to the API, and Auth0 skips its own callback
+handling there because Garmin also returns `code` and `state`.
 
 ## Scope
 
