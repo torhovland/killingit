@@ -30,3 +30,8 @@ export const garminCallbackRequestSchema = z.object({
 });
 
 export type GarminCallbackRequest = z.infer<typeof garminCallbackRequestSchema>;
+
+/** Response body of the explicit Garmin-data deletion action. */
+export const garminDataDeletionSchema = z.object({ deleted: z.boolean() });
+
+export type GarminDataDeletion = z.infer<typeof garminDataDeletionSchema>;

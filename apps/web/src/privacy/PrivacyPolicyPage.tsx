@@ -62,6 +62,11 @@ function PrivacyDataSections() {
             routes), FIT activity files you upload and the activity data parsed
             from them, daily recovery and health metrics from Garmin,
             thresholds, body measurements and manually entered activities.
+            Activities record their source (Garmin, uploaded FIT file or
+            manual), the recording device model when known, and metrics and
+            thresholds record whether they came from you, the coach or Garmin;
+            AI-generated plans, analyses, replies and reviews record which
+            source kinds they used.
           </li>
           <li>
             <strong className="text-foreground">Coaching and diet:</strong>{" "}
@@ -196,17 +201,30 @@ function PrivacyRightsSections() {
           Retention and account deletion
         </h2>
         <p className="text-base text-muted-foreground">
-          Your account data is kept while your account is active. You can delete
-          your account from Settings at any time. Deleting the account
-          permanently removes the app's records for you, including plans,
-          activities, measurements, meals and photos, connection tokens and API
-          keys, analyses, replies, reviews and LLM call logs, and signs you out.
-          An uploaded FIT file is processed to extract its activity data and is
-          not kept as a separate stored file. The Auth0 identity remains with
-          Auth0; signing in again creates a new, empty account. Contact the
-          operator if you also want the Auth0 identity removed. Infrastructure
-          backups and provider logs may retain copies for a limited period under
-          the providers' own retention rules.
+          Your account data is kept while your account is active. Prompt-log
+          rows containing prompt and response text are kept for 30 days and are
+          then deleted automatically; aggregate AI cost totals are kept without
+          the prompt text. Disconnecting Garmin stops collection and revokes the
+          connection, but synced Garmin data and plans derived from it remain
+          until you choose <strong>Delete Garmin data</strong> in Settings,
+          which removes Garmin-sourced activities, health and body measurements,
+          Garmin thresholds and derived plans, analyses, replies and reviews
+          while keeping manual entries and uploaded FIT files.
+        </p>
+        <p className="text-base text-muted-foreground">
+          You can delete your account from Settings at any time. Deletion first
+          asks Garmin to revoke the connection; if that request fails, the
+          failure is logged and local deletion still completes, and you may need
+          to remove the app in Garmin Connect. Deleting the account permanently
+          removes the app's records for you, including plans, activities,
+          measurements, meals and photos, connection tokens and API keys,
+          analyses, replies, reviews and LLM call logs, and signs you out. An
+          uploaded FIT file is processed to extract its activity data and is not
+          kept as a separate stored file. The Auth0 identity remains with Auth0;
+          signing in again creates a new, empty account. Contact the operator if
+          you also want the Auth0 identity removed. Infrastructure backups and
+          provider logs may retain copies for a limited period under the
+          providers' own retention rules.
         </p>
       </section>
 
@@ -231,10 +249,12 @@ function PrivacyRightsSections() {
         <p className="text-base text-muted-foreground">
           Depending on where you live, you may have the right to access,
           correct, export or delete your personal data, or to object to or
-          restrict its processing. You can update much of your data in Settings
-          and delete your account there; for other requests, contact the
-          operator. You also have the right to complain to your data protection
-          authority.
+          restrict its processing. You can update much of your data in Settings,
+          download a JSON export of your account data there (including plans,
+          analyses, replies, reviews, activities and measurements, but never
+          passwords, API keys or connection tokens), and delete your account
+          there; for other requests, contact the operator. You also have the
+          right to complain to your data protection authority.
         </p>
       </section>
 

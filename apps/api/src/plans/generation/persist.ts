@@ -5,6 +5,7 @@ import { GenerationSupersededError } from "../generation.js";
 import { PLAN_GENERATION_STEPS } from "../steps.js";
 import type { PlanGenerationStore, StoredPlan } from "../store.js";
 import { finalizeInput } from "./finalize.js";
+import { promptSources } from "../../provenance/sources.js";
 import type { GeneratePlanInput } from "./types.js";
 
 /** The run identity a generation fence needs, and nothing else. */
@@ -52,6 +53,7 @@ export async function saveGeneratedPlan(
     answersUpdatedAt: input.context.answersUpdatedAt,
     coachingInputsUpdatedAt: input.context.coachingInputsUpdatedAt,
     activitiesUpdatedAt: input.context.activitiesUpdatedAt ?? null,
+    sources: promptSources(input.context),
     runId,
   });
   if (saved === null) {
@@ -91,6 +93,7 @@ export async function finishUnchangedPlan(
     answersUpdatedAt: input.plan.answersUpdatedAt,
     coachingInputsUpdatedAt: input.context.coachingInputsUpdatedAt,
     activitiesUpdatedAt: input.context.activitiesUpdatedAt ?? null,
+    sources: promptSources(input.context),
     runId,
   });
   if (saved === null) {

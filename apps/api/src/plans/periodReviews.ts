@@ -1,4 +1,8 @@
-import type { PeriodReview, ReviewKind } from "@killingit/shared";
+import type {
+  AiInputSource,
+  PeriodReview,
+  ReviewKind,
+} from "@killingit/shared";
 import { and, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
@@ -188,6 +192,7 @@ export async function savePeriodReview(input: {
   summary: string;
   model: string;
   promptVersion: number;
+  sources?: readonly AiInputSource[] | undefined;
 }): Promise<void> {
   const now = new Date();
   await db
@@ -201,6 +206,7 @@ export async function savePeriodReview(input: {
       summary: input.summary,
       model: input.model,
       promptVersion: input.promptVersion,
+      sources: [...(input.sources ?? [])],
       createdAt: now,
       updatedAt: now,
     })

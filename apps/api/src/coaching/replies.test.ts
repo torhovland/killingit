@@ -131,6 +131,7 @@ describe("replyToCoachingInput", () => {
         model: string;
         planChangeNeeded: boolean;
         planChangeScope: string;
+        sources?: readonly string[] | undefined;
       } | null;
     } = { value: null };
 
@@ -171,6 +172,7 @@ describe("replyToCoachingInput", () => {
       // The fake provider returns plain text, so the flag fails open.
       planChangeNeeded: true,
       planChangeScope: "season",
+      sources: ["athlete_text", "garmin"],
     });
     expect(result?.text).toBe("Good work; I will keep Thursday easy.");
     expect(llmUserIds).toEqual([42]);

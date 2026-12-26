@@ -135,6 +135,18 @@ describe("stored activity rows", () => {
     expect(activity?.route).toHaveLength(2);
   });
 
+  it("records the source and device model on stored activities", async () => {
+    const user = await dbUserStore.ensureUser("auth0|activity-device-model");
+    await recordGarminActivity(user.id, {
+      ...syncedActivity(1, "2026-10-01T07:00:00Z"),
+      deviceModel: "Forerunner 265",
+    });
+
+    const [activity] = (await loadStoredActivityFeed(user.id)).activities;
+    expect(activity?.source).toBe("garmin");
+    expect(activity?.deviceModel).toBe("Forerunner 265");
+  });
+
   it("keeps the preview, laps and sets when a re-sync has no details", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-preview-kept");
     const full: Activity = {

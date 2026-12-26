@@ -74,6 +74,8 @@ const summaryColumns = {
   averageHeartRate: activities.averageHeartRate,
   averageSpeed: activities.averageSpeed,
   maxSpeed: activities.maxSpeed,
+  source: activities.source,
+  deviceModel: activities.deviceModel,
   sampleCount: activities.sampleCount,
   strengthSets: activities.strengthSets,
   laps: activities.laps,
@@ -423,6 +425,8 @@ export function withActivityFeedback(
 function toStoredActivity(row: ActivityRowData): AnalyzedActivity {
   return {
     id: row.activityId,
+    source: row.source,
+    ...(row.deviceModel !== null ? { deviceModel: row.deviceModel } : {}),
     name: row.name,
     type: row.type,
     startDate: row.startDate.toISOString(),
@@ -467,6 +471,7 @@ function toActivityRow(
     userId,
     activityId: activity.id,
     source,
+    deviceModel: preview.deviceModel ?? null,
     name: preview.name,
     type: preview.type,
     startDate: new Date(preview.startDate),

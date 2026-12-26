@@ -35,6 +35,7 @@ import {
 } from "./generationContext.js";
 import { runPlanGeneration } from "./generate.js";
 import { planFtpEstimates } from "../metrics/planFtpEstimates.js";
+import { promptSources } from "../provenance/sources.js";
 import { loadPlanInputs, type PlanInputDependencies } from "./planInputs.js";
 import type { CoachingInputs } from "./inputs.js";
 import { claimRun, releaseRun, stopRun } from "./runs.js";
@@ -324,6 +325,16 @@ export async function runPlanForUser(
     recentActivities = activityHistory.slice(0, MAX_ANALYZED_ACTIVITIES);
   }
 
+  const context = buildPlanContext({
+    loaded,
+    activities: activityHistory,
+    recentActivities,
+    inputs,
+    timeZone,
+    location,
+    signal: options.signal,
+  });
+
   await runPlanGeneration({
     userId,
     runId: options.runId,
@@ -350,19 +361,12 @@ export async function runPlanForUser(
         questions: [question],
         model,
         sourceKind,
+        sources: promptSources(context),
       }),
     clearCoachQuestions: () =>
       (deps.clearPendingCoachQuestions ?? clearPendingCoachQuestions)(userId),
     plan: loaded.plan,
-    context: buildPlanContext({
-      loaded,
-      activities: activityHistory,
-      recentActivities,
-      inputs,
-      timeZone,
-      location,
-      signal: options.signal,
-    }),
+    context,
     plans: deps.plans,
     generations: deps.generations,
     clearCoachingSurveyAdjustments: () =>

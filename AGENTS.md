@@ -386,7 +386,7 @@ a spec is missing.
 
 **LLM and benchmarks:** `docs/specs/openrouter-llm-integration.md`, `docs/specs/prompt-caching.md`, `docs/specs/llm-benchmark.md`, `docs/specs/llm-call-log.md`, `docs/specs/llm-completion-budget.md`, `docs/specs/llm-context-usage.md`, `docs/specs/llm-model-catalog.md`, `docs/specs/llm-text-formatting.md`, `docs/specs/ai-costs.md`.
 
-**Training data and metrics:** `docs/specs/activity-store.md`, `docs/specs/activity-file-upload.md`, `docs/specs/activity-feed-loading.md`, `docs/specs/activity-analysis-sharing.md`, `docs/specs/activity-deletion.md`, `docs/specs/activity-local-date.md`, `docs/specs/training-load.md`, `docs/specs/fitness-page.md`, `docs/specs/threshold-metrics.md`, `docs/specs/body-metrics.md`, `docs/specs/cadence-units.md`, `docs/specs/calendar-page.md`.
+**Training data and metrics:** `docs/specs/activity-store.md`, `docs/specs/data-provenance-and-export.md`, `docs/specs/activity-file-upload.md`, `docs/specs/activity-feed-loading.md`, `docs/specs/activity-analysis-sharing.md`, `docs/specs/activity-deletion.md`, `docs/specs/activity-local-date.md`, `docs/specs/training-load.md`, `docs/specs/fitness-page.md`, `docs/specs/threshold-metrics.md`, `docs/specs/body-metrics.md`, `docs/specs/cadence-units.md`, `docs/specs/calendar-page.md`.
 
 **Garmin:** `docs/specs/garmin-activity-integration.md`, `docs/specs/garmin-activity-laps.md`, `docs/specs/garmin-daily-health-metrics.md`.
 

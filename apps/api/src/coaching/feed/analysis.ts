@@ -49,6 +49,7 @@ import {
   ftpHistoryPoints,
   type ThresholdTimeline,
 } from "../../training/thresholds.js";
+import { activityAnalysisSources } from "../../provenance/sources.js";
 import { failedAnalysis, withStoredAnalysis } from "./presenter.js";
 
 /** Bounded concurrency so a batch does not flood OpenRouter. */
@@ -113,6 +114,8 @@ interface AnalyzeOneParams {
 interface SaveFreshAnalysisParams {
   userId: number;
   activityId: number;
+  activitySource: string | undefined;
+  hasComment: boolean;
   model: string;
   result: CoachAnalysisResult;
 }
@@ -300,6 +303,8 @@ async function analyzeOne(
     const saved = await saveFreshAnalysis({
       userId: params.userId,
       activityId: activity.id,
+      activitySource: activity.source,
+      hasComment: reanalyze && feedback?.comment !== undefined,
       model: params.model,
       result,
     });
@@ -346,6 +351,10 @@ async function saveFreshAnalysis(
   params: SaveFreshAnalysisParams,
 ): Promise<StoredAnalysis> {
   const { result } = params;
+  const sources = activityAnalysisSources(
+    { source: params.activitySource },
+    params.hasComment,
+  );
   const saved = await saveAnalysis({
     userId: params.userId,
     activityId: params.activityId,
@@ -354,6 +363,7 @@ async function saveFreshAnalysis(
     text: result.analysis,
     planChangeNeeded: result.planChangeNeeded,
     planChangeScope: result.planChangeScope,
+    sources,
   });
   if (result.coachQuestion !== undefined && result.coachQuestion !== null) {
     try {
@@ -363,6 +373,7 @@ async function saveFreshAnalysis(
         target: String(params.activityId),
         model: params.model,
         sourceKind: "activity_analysis",
+        sources,
       });
     } catch (err) {
       console.error("[coaching] could not store coach questions:", err);

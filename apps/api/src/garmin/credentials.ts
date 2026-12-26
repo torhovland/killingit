@@ -61,8 +61,8 @@ export async function ensureGarminAccessToken(
   options: {
     oauth: GarminOAuthClient;
     store: GarminStore;
-    loadKeys?: () => Promise<CredentialKeys>;
-    now?: () => Date;
+    loadKeys?: (() => Promise<CredentialKeys>) | undefined;
+    now?: (() => Date) | undefined;
   },
 ): Promise<{ accessToken: string; connection: StoredGarminConnection }> {
   const now = options.now ?? (() => new Date());

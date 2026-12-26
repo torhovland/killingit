@@ -1,4 +1,8 @@
-import type { CoachAnalysis, PlanChangeScope } from "@killingit/shared";
+import type {
+  AiInputSource,
+  CoachAnalysis,
+  PlanChangeScope,
+} from "@killingit/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
@@ -27,6 +31,8 @@ export interface StoredCoachReply {
   planChangeNeeded: boolean;
   /** How far the coach said the change reaches; absent on rows before the scope. */
   planChangeScope?: PlanChangeScope | undefined;
+  /** The input sources this reply used. */
+  sources?: AiInputSource[] | undefined;
 }
 
 /** The athlete's comment and the coach's reply for one activity. */
@@ -47,6 +53,7 @@ export function toStoredReply(row: CoachReplyRow): StoredCoachReply {
     generatedAt: row.updatedAt,
     planChangeNeeded: row.planChangeNeeded,
     planChangeScope: row.planChangeScope,
+    sources: row.sources,
   };
 }
 
@@ -79,6 +86,7 @@ export async function saveCoachReply(input: {
   model: string;
   planChangeNeeded: boolean;
   planChangeScope: PlanChangeScope;
+  sources?: readonly AiInputSource[] | undefined;
 }): Promise<StoredCoachReply> {
   const now = new Date();
   const [row] = await db
@@ -91,6 +99,7 @@ export async function saveCoachReply(input: {
       model: input.model,
       planChangeNeeded: input.planChangeNeeded,
       planChangeScope: input.planChangeScope,
+      sources: [...(input.sources ?? [])],
       createdAt: now,
       updatedAt: now,
     })
@@ -101,6 +110,7 @@ export async function saveCoachReply(input: {
         model: input.model,
         planChangeNeeded: input.planChangeNeeded,
         planChangeScope: input.planChangeScope,
+        sources: [...(input.sources ?? [])],
         updatedAt: now,
       },
     })

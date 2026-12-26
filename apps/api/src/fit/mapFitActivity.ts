@@ -247,8 +247,11 @@ export function mapFitActivity(parsed: ParsedFit, id: number): Activity {
   const elevation =
     positive(sessionScale(session, 22, 1)) ?? sampleAscent(samples);
 
+  const deviceModel = fitDeviceModel(parsed);
   const activity: Activity = {
     id,
+    source: "upload",
+    deviceModel: deviceModel ?? null,
     name: formatActivityType(type),
     type,
     startDate,
@@ -269,6 +272,13 @@ export function mapFitActivity(parsed: ParsedFit, id: number): Activity {
     activity.strengthSets = strengthSets;
   }
   return activitySchema.parse(activity);
+}
+
+function fitDeviceModel(parsed: ParsedFit): string | undefined {
+  const value = parsed.fileIds[0]?.fields.get(8);
+  return typeof value === "string" && value.trim() !== ""
+    ? value.trim()
+    : undefined;
 }
 
 function assignSummaryChannels(

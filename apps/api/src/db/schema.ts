@@ -5,6 +5,7 @@ import type {
   DayPlan,
   DietPlan,
   FoodAnalysis,
+  AiInputSource,
   LlmCallMessage,
   LlmCallMetadata,
   LlmCallUsage,
@@ -77,7 +78,7 @@ const THRESHOLD_KINDS = [
   "stress",
   "other",
 ] as const;
-const ACTIVITY_SOURCES = ["garmin", "upload"] as const;
+const ACTIVITY_SOURCES = ["garmin", "upload", "manual"] as const;
 const ACTIVITY_DELETION_SOURCES = ["garmin", "manual", "upload"] as const;
 const COACH_REPLY_KINDS = [
   "activity_comment",
@@ -564,6 +565,42 @@ export type LlmCallRow = typeof llmCalls.$inferSelect;
 export type NewLlmCallRow = typeof llmCalls.$inferInsert;
 
 /**
+ * Daily cost totals rolled up from prompt-log rows before their prompts are
+ * pruned. Keeps the athlete's AI cost history without retaining prompt text.
+ */
+export const llmCostDaily = pgTable(
+  "llm_cost_daily",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    /** The concrete or requested model id used for cost accounting. */
+    model: text("model").notNull(),
+    kind: text("kind").$type<LlmPromptKind>().notNull(),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    calls: integer("calls").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("llm_cost_daily_user_day_model_kind_idx").on(
+      table.userId,
+      table.day,
+      table.model,
+      table.kind,
+    ),
+    index("llm_cost_daily_user_day_idx").on(table.userId, table.day),
+    check("llm_cost_daily_day_check", sql`length(${table.day}) = 10`),
+    check("llm_cost_daily_calls_check", sql`${table.calls} >= 0`),
+    check("llm_cost_daily_kind_check", sqlInList(table.kind, LLM_PROMPT_KINDS)),
+  ],
+);
+
+export type LlmCostDailyRow = typeof llmCostDaily.$inferSelect;
+export type NewLlmCostDailyRow = typeof llmCostDaily.$inferInsert;
+
+/**
  * Cached coach analysis for one athlete activity, keyed by the account, source
  * activity id, and analysis kind. `general` reviews the workout on its own;
  * `program` reviews it against the athlete's training plan after a full plan
@@ -594,6 +631,8 @@ export const activityAnalyses = pgTable(
     planChangeScope: text("plan_change_scope", { enum: PLAN_CHANGE_SCOPES })
       .notNull()
       .default("none"),
+    /** The input sources this analysis used, for provenance queries. */
+    sources: jsonb("sources").$type<AiInputSource[]>().notNull().default([]),
     ...timestamps,
   },
   (table) => [
@@ -637,6 +676,8 @@ export const activities = pgTable(
     source: text("source", { enum: ACTIVITY_SOURCES })
       .notNull()
       .default("garmin"),
+    /** The device model that recorded the activity; null when unknown. */
+    deviceModel: text("device_model"),
     name: text("name").notNull(),
     type: text("type").notNull(),
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
@@ -886,6 +927,8 @@ export const manualActivities = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Manual entries are always recorded by the athlete. */
+    source: text("source").notNull().default("manual"),
     startDate: text("start_date").notNull(),
     details: text("details").notNull(),
     // Coach-estimated training stress for this entry, derived from the free-text
@@ -1047,6 +1090,8 @@ export const coachReplies = pgTable(
     planChangeScope: text("plan_change_scope", { enum: PLAN_CHANGE_SCOPES })
       .notNull()
       .default("none"),
+    /** The input sources this reply used, for provenance queries. */
+    sources: jsonb("sources").$type<AiInputSource[]>().notNull().default([]),
     ...timestamps,
   },
   (table) => [
@@ -1089,6 +1134,8 @@ export const periodReviews = pgTable(
     comment: text("comment"),
     /** The athlete dismissed the review with "No comment". */
     reviewed: boolean("reviewed").notNull().default(false),
+    /** The input sources this review used, for provenance queries. */
+    sources: jsonb("sources").$type<AiInputSource[]>().notNull().default([]),
     ...timestamps,
   },
   (table) => [
@@ -1134,6 +1181,8 @@ export const coachQuestions = pgTable(
     /** The coach's reply after the athlete answers. */
     reply: text("reply"),
     replyModel: text("reply_model"),
+    /** The input sources this question used, for provenance queries. */
+    sources: jsonb("sources").$type<AiInputSource[]>().notNull().default([]),
     ...timestamps,
     answeredAt: timestamp("answered_at", { withTimezone: true }),
   },
@@ -1198,6 +1247,8 @@ export const coachPlans = pgTable(
      * Null on plans stored before diet coaching.
      */
     diet: jsonb("diet").$type<DietPlan | null>(),
+    /** The input sources this plan used, for provenance queries. */
+    sources: jsonb("sources").$type<AiInputSource[]>().notNull().default([]),
     dayDate: text("day_date").notNull(),
     weekStartDate: text("week_start_date").notNull(),
     blockStartDate: text("block_start_date").notNull(),

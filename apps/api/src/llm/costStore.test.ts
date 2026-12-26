@@ -39,15 +39,18 @@ afterEach(() => {
 });
 
 /**
- * Replaces the two database reads `loadLlmCosts` makes with the supplied rows,
- * so the cost aggregation runs as the production consumer of the call log.
+ * Replaces the three database reads `loadLlmCosts` makes with the supplied
+ * rows, so the cost aggregation runs as the production consumer of the call
+ * log and rolled-up cost totals.
  */
 function stubCostRows(
   calls: readonly LlmCostCallRow[],
   catalog: readonly LlmCostModelRow[],
+  rollups: readonly unknown[] = [],
 ): void {
   select.mockImplementationOnce(rowsQueryFor(calls));
   select.mockImplementationOnce(rowsQueryFor(catalog));
+  select.mockImplementationOnce(rowsQueryFor(rollups));
 }
 
 /** A `db.select` implementation that resolves to the supplied rows. */
@@ -153,6 +156,42 @@ describe("loadLlmCosts", () => {
         kind: "season_plan",
         costUsd: 0.25,
         calls: 1,
+      },
+    ]);
+  });
+
+  it("includes cost totals rolled up before prompt rows were pruned", async () => {
+    stubCostRows([], models, [
+      {
+        userId: 1,
+        day: "2026-10-15",
+        model: "openai/gpt",
+        kind: "season_plan",
+        costUsd: 1.5,
+        calls: 3,
+      },
+    ]);
+
+    const costs = await loadLlmCosts(1);
+
+    expect(costs.monthly).toEqual([
+      {
+        bucket: "2026-10",
+        model: "openai/gpt",
+        label: "GPT",
+        kind: "season_plan",
+        costUsd: 1.5,
+        calls: 3,
+      },
+    ]);
+    expect(costs.daily).toEqual([
+      {
+        bucket: "2026-10-15",
+        model: "openai/gpt",
+        label: "GPT",
+        kind: "season_plan",
+        costUsd: 1.5,
+        calls: 3,
       },
     ]);
   });

@@ -35,6 +35,7 @@ export * from "./metrics.js";
 export * from "./params.js";
 export * from "./plan.js";
 export * from "./planChangeScope.js";
+export * from "./provenance.js";
 export * from "./questions.js";
 export * from "./review.js";
 export * from "./trainingLoad.js";
