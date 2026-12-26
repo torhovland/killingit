@@ -147,6 +147,92 @@ the web app, API and Garmin sidecar after migrating.
   and `--write` is the maintainer's explicit opt-in to a read-write session. Filter
   the JSON request lines with `jq`. See `docs/specs/agent-access-script.md`.
 
+## Garmin data, AI and privacy
+
+These rules apply to every change, in addition to the feature's own spec.
+Issue #700 and its sub-issues track the work to bring existing code in line.
+Until that is done, never extend or copy code that breaks a rule here, and name
+any such code you touch in the pull request.
+
+**Confidentiality.** This repository is public.
+
+- Never put non-public partner material in the repository, an issue, a pull
+  request, a commit message, a log or a prompt. That covers agreement text, API
+  documentation, credentials and real payloads.
+- If a task needs non-public documentation, stop and ask the maintainer. Do not
+  look for a copy elsewhere, and do not guess an undocumented endpoint or field.
+- Write fixtures by hand with invented values. Never copy or anonymise a real
+  athlete's data.
+
+**Garmin access.**
+
+- Never request, receive, log or store an athlete's Garmin password, and never
+  add a feature to the password-based integration. The only permitted change to
+  it is one that removes it, fixes a security problem or keeps existing
+  behaviour working until it is removed.
+- Use only the official Garmin Connect Developer Program with Garmin's own OAuth
+  flow. Never scrape Garmin Connect, call its internal API or work around an
+  access control.
+- Receive Garmin data only at an endpoint this project controls. Keep partner
+  credentials on the server and athlete tokens encrypted.
+- Never expose Garmin-sourced or derived data through a public API, webhook, MCP
+  server or other connector without the maintainer's written approval.
+
+**AI processing.**
+
+- Send athlete data to an AI provider only while the athlete's separate AI
+  consent is current. Check it on the server, in the one place that creates the
+  LLM client. A new prompt kind must go through that check.
+- Features that do not need AI must keep working without that consent.
+- Every request must exclude providers that train on or retain prompts, and may
+  use only approved providers. Fail with a clear error rather than relax this.
+- Never use a real athlete's data, or prompts, responses and summaries based on
+  it, to train, test, tune, benchmark or grade a model or prompt. Use synthetic
+  athletes.
+- Send the least data the prompt needs. Calculate training load and other
+  metrics in code instead of asking the model to.
+- The coach is clearly labelled as AI, gives no diagnosis, and refers warning
+  signs such as chest pain or fainting to medical help instead of prescribing
+  training.
+
+**Data lifecycle.**
+
+- Store the source of every activity and metric, and keep derived data and AI
+  output traceable to its sources.
+- A new table or field holding athlete data must have a stated purpose and
+  retention period, and must be covered by export, account deletion and, for
+  Garmin data, disconnection.
+- Never put training data, health data, prompts, responses or tokens in logs,
+  Sentry events, URLs or test output.
+- Do not read a real athlete's data through `scripts/agent.sh` or the prompt log
+  unless the maintainer asked for it for a specific problem. Select only the
+  columns you need, and never copy the result into the repository or GitHub.
+
+**Attribution.** Follow Garmin's public API brand guidelines.
+
+- Every view, export or image showing Garmin data must show
+  "Garmin [device model]", or "Garmin" when the model is unknown.
+- Every view of derived data, including charts, plans and coach text, must show
+  "Insights derived in part from Garmin device-sourced data."
+- Never imply that Garmin endorses, sponsors or certifies the app.
+
+**Stop and ask the maintainer before you:**
+
+- add or change a service, AI provider, hosting region or SDK that can receive
+  athlete data;
+- use Garmin data for a new purpose, or request a new Garmin API or permission;
+- add or redesign a screen, export or shared image that shows Garmin data;
+- send a new kind of data to Garmin;
+- publish anything about a relationship with Garmin.
+
+These changes may need notice or approval outside the repository. Open the pull
+request as a draft and list what the maintainer must confirm.
+
+**Keep the promises true.** When a change affects what is collected, why, where
+it is sent or how long it is kept, update the privacy policy page and
+`docs/specs/privacy-policy.md` in the same pull request. The policy must never
+describe behaviour that has not shipped.
+
 ## Development Methodology
 
 The agent does the coding, but we minimize AI "slop" and unmaintainable code
@@ -199,6 +285,9 @@ through a disciplined process:
     unit-test runner, or a spec missing from the index below.
 11. **Definition of done.** Tests, types, lint and the unused-export check pass,
     including `bun run check:garmin` when the sidecar or its tooling changes.
+    A change that touches athlete data also follows "Garmin data, AI and
+    privacy", and its pull request says how consent, attribution, retention,
+    export and deletion are handled, or why they do not apply.
 12. **Clean, readable code first.** Readability matters as much as working
     features; if a small feature needs many new lines, it is probably not worth
     it.
