@@ -23,6 +23,7 @@ export * from "./apiVersion.js";
 export * from "./athleteIdentity.js";
 export * from "./calendar.js";
 export * from "./coachQuestion.js";
+export * from "./consent.js";
 export * from "./date.js";
 export * from "./diet.js";
 export * from "./duration.js";

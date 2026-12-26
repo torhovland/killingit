@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import { useCurrentUser } from "../CurrentUserProvider";
+import { AiConsentSection } from "./AiConsentSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 import { DietSection } from "./DietSection";
 import { GarminSection } from "./GarminSection";
@@ -158,6 +159,16 @@ export function SettingsPage({
               }
             />
           </Card>
+
+          {user && (
+            <Card as="section" className="flex flex-col gap-3">
+              <h3 className="text-2xl font-semibold">AI coaching consent</h3>
+              <AiConsentSection
+                consent={user.aiConsent}
+                onSave={async (aiConsent) => update({ aiConsent })}
+              />
+            </Card>
+          )}
 
           <Card as="section" className="flex flex-col gap-3">
             <h3 className="text-2xl font-semibold">OpenRouter</h3>

@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { Activity, AnalyzedActivity } from "@killingit/shared";
+import { AiConsentRequiredError } from "../llm/aiConsent.js";
 import { LlmModelChoiceError, type LlmClient } from "../llm/client.js";
 import type { LlmProvider } from "../llm/openrouter.js";
 import { EMPTY_ACTIVITY_LOADS } from "../training/activityLoad.js";
@@ -117,6 +118,30 @@ describe("loadAnalyzedActivities", () => {
     expect(spies.processGarminEvents).toHaveBeenCalled();
     expect(spies.loadStoredFeed).toHaveBeenCalledWith(9001, "samples");
     expect(spies.loadLlmClient).toHaveBeenCalledWith(9001, "daily");
+    expect(spies.analyzeMissing).not.toHaveBeenCalled();
+    expect(spies.assembleFeed).toHaveBeenCalledWith({
+      history: [analyzed],
+      inputs: inputs(),
+      model: null,
+      analyses: [],
+    });
+  });
+
+  it("returns activities without analyses when AI consent is missing", async () => {
+    const spies = phaseSpies(() =>
+      Promise.reject(new AiConsentRequiredError()),
+    );
+    const result = await loadAnalyzedActivities(
+      {
+        userId: 9008,
+        limit: 20,
+        refresh: false,
+        today: "2026-11-12",
+      },
+      phases(spies),
+    );
+
+    expect(result).toEqual(feed);
     expect(spies.analyzeMissing).not.toHaveBeenCalled();
     expect(spies.assembleFeed).toHaveBeenCalledWith({
       history: [analyzed],

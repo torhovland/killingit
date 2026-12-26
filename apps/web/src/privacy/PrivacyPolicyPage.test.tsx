@@ -26,6 +26,8 @@ describe("PrivacyPolicyPage", () => {
     expect(html).toContain("Yr.no");
     expect(html).toContain("Auth0");
     expect(html).toContain("Sentry");
+    expect(html).toContain("AI processing and consent");
+    expect(html).toContain("withdraw AI consent at any time in Settings");
   });
 
   it("explains browser storage, deletion, rights and contact", () => {

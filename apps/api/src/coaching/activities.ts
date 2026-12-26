@@ -5,6 +5,7 @@ import {
   syntheticGarminDataEnabled,
 } from "../garmin/synthetic.js";
 import { AthleteFacingError } from "../http/errors.js";
+import { AiConsentRequiredError } from "../llm/aiConsent.js";
 import { loadLlmClient, type LlmClient } from "../llm/client.js";
 import type { LlmProvider } from "../llm/openrouter.js";
 import { shareActivityAnalysis } from "./analysisRuns.js";
@@ -104,7 +105,7 @@ async function loadAnalyzedActivitiesOnce(
     today,
     options.timezone,
   );
-  const llm = await loadDailyLlmClient(options.userId, phases);
+  const llm = await loadDailyLlmClientWithoutConsent(options.userId, phases);
   if (llm === null) {
     return phases.assembleFeed({
       history,
@@ -135,6 +136,25 @@ async function loadAnalyzedActivitiesOnce(
     analyses: outcomes.map((outcome) => outcome.activity),
     timezone: options.timezone,
   });
+}
+
+/**
+ * Loads the daily client for activity analysis. Without current AI consent the
+ * feed still returns the stored activities and their non-AI fields; only the
+ * coach analysis is skipped.
+ */
+async function loadDailyLlmClientWithoutConsent(
+  userId: number,
+  phases: ActivityFeedPhases,
+): Promise<LlmClient | null> {
+  try {
+    return await loadDailyLlmClient(userId, phases);
+  } catch (err) {
+    if (err instanceof AiConsentRequiredError) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /**

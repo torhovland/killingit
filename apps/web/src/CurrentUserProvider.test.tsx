@@ -34,6 +34,13 @@ const ATHLETE: CurrentUser = {
   timezone: "Europe/Oslo",
   location: null,
   dietAdvice: false,
+  aiConsent: {
+    version: null,
+    consentedAt: null,
+    withdrawnAt: null,
+    current: false,
+    requiredVersion: "ai-2026-12-26-1",
+  },
 };
 
 const originalFetch = globalThis.fetch;

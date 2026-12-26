@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AI_CONSENT_VERSION, aiConsentSchema } from "./consent.js";
 
 /**
  * The role of an account in this environment. The first account provisioned in
@@ -45,12 +46,18 @@ export const userSettingsUpdateSchema = z
     location: athleteLocationSchema.nullable().optional(),
     /** The athlete wants diet advice and a food log on the dashboard. */
     dietAdvice: z.boolean().optional(),
+    /**
+     * Grants (true) or withdraws (false) AI-processing consent. The server
+     * stamps the current wording version and time when granted.
+     */
+    aiConsent: z.boolean().optional(),
   })
   .refine(
     (value) =>
       value.timezone !== undefined ||
       value.location !== undefined ||
-      value.dietAdvice !== undefined,
+      value.dietAdvice !== undefined ||
+      value.aiConsent !== undefined,
     {
       message: "Provide at least one setting",
       path: ["timezone"],
@@ -64,7 +71,9 @@ export type UserSettingsUpdate = z.infer<typeof userSettingsUpdateSchema>;
  * subject; `role` is the application's own authorisation role (never taken
  * from a token claim); `timezone` is the athlete's preferred display zone;
  * `location` is the home location used for weather-aware planning;
- * `dietAdvice` enables the food log and its coaching context.
+ * `dietAdvice` enables the food log and its coaching context; `aiConsent`
+ * records the separate consent required before athlete data is sent to an AI
+ * provider.
  */
 export const currentUserSchema = z.object({
   sub: z.string(),
@@ -72,6 +81,14 @@ export const currentUserSchema = z.object({
   timezone: z.string().nullable().default(null),
   location: athleteLocationSchema.nullable().default(null),
   dietAdvice: z.boolean().default(false),
+  /** Whether athlete data may be sent to the AI provider right now. */
+  aiConsent: aiConsentSchema.default({
+    version: null,
+    consentedAt: null,
+    withdrawnAt: null,
+    current: false,
+    requiredVersion: AI_CONSENT_VERSION,
+  }),
 });
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;

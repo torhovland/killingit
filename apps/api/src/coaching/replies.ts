@@ -3,6 +3,7 @@ import {
   zonedDateTime,
   type PlanChangeScope,
 } from "@killingit/shared";
+import { AiConsentRequiredError } from "../llm/aiConsent.js";
 import { LlmModelChoiceError, type LlmClient } from "../llm/client.js";
 import { generateCoachReplies } from "../llm/coachReplyBatch.js";
 import {
@@ -189,6 +190,9 @@ export async function replyToUnansweredActivityComments(
     ]);
   } catch (err) {
     if (err instanceof LlmModelChoiceError) throw err;
+    if (err instanceof AiConsentRequiredError) {
+      return emptyReplies();
+    }
     console.error("[coach-reply] could not load unanswered comments:", err);
     return emptyReplies();
   }
@@ -385,6 +389,7 @@ async function generateReply(
     ]);
   } catch (err) {
     if (err instanceof LlmModelChoiceError) throw err;
+    if (err instanceof AiConsentRequiredError) return null;
     console.error(`[${options.label}] could not load the reply context:`, err);
     return null;
   }

@@ -166,9 +166,15 @@ function section(
   refreshKey: number,
   {
     ready = true,
+    aiConsentRequired = false,
     dietAdvice = false,
     onGenerated,
-  }: { ready?: boolean; dietAdvice?: boolean; onGenerated?: () => void } = {},
+  }: {
+    ready?: boolean;
+    aiConsentRequired?: boolean;
+    dietAdvice?: boolean;
+    onGenerated?: () => void;
+  } = {},
 ) {
   return (
     <AppStatusProvider>
@@ -177,6 +183,7 @@ function section(
           <CoachPlanSection
             refreshKey={refreshKey}
             ready={ready}
+            aiConsentRequired={aiConsentRequired}
             dietAdvice={dietAdvice}
             {...(onGenerated === undefined ? {} : { onGenerated })}
           />
@@ -314,6 +321,18 @@ describe("CoachPlanSection", () => {
       expect(screen.queryByTestId("plan-loading")).toBeNull(),
     );
     expect(server.posts).toHaveLength(0);
+  });
+
+  it("asks for AI consent instead of an OpenRouter key when consent is missing", async () => {
+    stubPlanServer(() => respond(planResponse({ stale: true })));
+
+    render(section(0, { ready: false, aiConsentRequired: true }));
+
+    expect(
+      await screen.findByText(
+        "Allow AI coaching in Settings to generate your training plan. Your activities and calendar keep working without it.",
+      ),
+    ).toBeDefined();
   });
 
   it("queues a follow-up run when answers change mid-run", async () => {

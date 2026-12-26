@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Auth0Provider } from "../auth/auth0.js";
+import { AI_CONSENT_VERSION } from "@killingit/shared";
 import { createApp } from "../index.js";
 import type { UserStore } from "../users/store.js";
+import { MemoryGenerationStore } from "../testFixtures/app.js";
 import { apiRequest } from "../testFixtures/request.js";
 
 const ISSUER = "https://dev-5qhhcjppmcpsomq0.us.auth0.com/";
@@ -14,6 +16,7 @@ const AUDIENCE = "https://api.killingit.hovland.co";
 let validToken: string;
 let app: ReturnType<typeof createApp>;
 let signedInSub = "";
+const generations = new MemoryGenerationStore();
 const deleted = { sub: null as string | null };
 
 const userStore: UserStore = {
@@ -25,6 +28,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
   getById: (id) =>
@@ -35,6 +39,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
   updateSettings: (sub, settings) =>
@@ -46,6 +51,18 @@ const userStore: UserStore = {
       location: settings.location !== undefined ? settings.location : null,
       dietAdvice:
         settings.dietAdvice !== undefined ? settings.dietAdvice : false,
+      aiConsent:
+        settings.aiConsent === true
+          ? {
+              version: AI_CONSENT_VERSION,
+              consentedAt: new Date(0),
+              withdrawnAt: null,
+            }
+          : {
+              version: null,
+              consentedAt: null,
+              withdrawnAt: settings.aiConsent === false ? new Date(0) : null,
+            },
       createdAt: new Date(0),
     }),
   deleteUser: (sub) => {
@@ -71,7 +88,11 @@ beforeAll(async () => {
       ),
   );
 
-  app = createApp({ authProvider: provider, userStore });
+  app = createApp({
+    authProvider: provider,
+    userStore,
+    generationStore: generations,
+  });
 
   signedInSub = "auth0|athlete-123";
   validToken = await new SignJWT({})
@@ -225,6 +246,51 @@ describe("GET /api/me", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { dietAdvice: boolean };
     expect(body.dietAdvice).toBe(true);
+  });
+
+  it("grants and withdraws AI processing consent", async () => {
+    const granted = await app.fetch(
+      apiRequest("http://localhost/api/me", {
+        method: "PATCH",
+        headers: {
+          authorization: `Bearer ${validToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ aiConsent: true }),
+      }),
+    );
+    expect(granted.status).toBe(200);
+    const grantedBody = (await granted.json()) as {
+      aiConsent: {
+        current: boolean;
+        version: string | null;
+        consentedAt: string | null;
+      };
+    };
+    expect(grantedBody.aiConsent.current).toBe(true);
+    expect(grantedBody.aiConsent.version).toBe(AI_CONSENT_VERSION);
+    expect(grantedBody.aiConsent.consentedAt).not.toBeNull();
+
+    await generations.begin(1, "run-consent");
+    const withdrawn = await app.fetch(
+      apiRequest("http://localhost/api/me", {
+        method: "PATCH",
+        headers: {
+          authorization: `Bearer ${validToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ aiConsent: false }),
+      }),
+    );
+    expect(withdrawn.status).toBe(200);
+    const withdrawnBody = (await withdrawn.json()) as {
+      aiConsent: { current: boolean; withdrawnAt: string | null };
+    };
+    expect(withdrawnBody.aiConsent.current).toBe(false);
+    expect(withdrawnBody.aiConsent.withdrawnAt).not.toBeNull();
+    expect(generations.running).toBe(false);
+    expect(generations.status.status).toBe("error");
+    expect(generations.status.error).toContain("Allow AI coaching");
   });
 
   it("rejects out-of-range coordinates and an empty patch", async () => {

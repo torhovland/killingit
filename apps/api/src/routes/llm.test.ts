@@ -25,6 +25,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
   getById: (id) =>
@@ -35,6 +36,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
   deleteUser: () => Promise.resolve(),
@@ -46,6 +48,7 @@ const userStore: UserStore = {
       timezone: settings.timezone ?? null,
       location: settings.location ?? null,
       dietAdvice: false,
+      aiConsent: { version: null, consentedAt: null, withdrawnAt: null },
       createdAt: new Date(0),
     }),
 };

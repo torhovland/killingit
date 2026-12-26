@@ -7,6 +7,7 @@ import {
 import type { Context } from "hono";
 import { getUser } from "../../auth/middleware.js";
 import { notFound } from "../../http/errors.js";
+import { AiConsentRequiredError } from "../../llm/aiConsent.js";
 import type { TodayWithTimezoneQuery } from "../../http/query.js";
 import {
   EMPTY_ACTIVITY_LOADS,
@@ -52,6 +53,9 @@ export function createManualActivityHandlers(
         },
       );
     } catch (err) {
+      if (err instanceof AiConsentRequiredError) {
+        return null;
+      }
       console.error("[manual-tss] could not estimate the entry:", err);
       return null;
     }

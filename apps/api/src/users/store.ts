@@ -1,8 +1,20 @@
-import type { AthleteLocation, UserRole } from "@killingit/shared";
+import {
+  AI_CONSENT_VERSION,
+  type AthleteLocation,
+  type UserRole,
+} from "@killingit/shared";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { users, type UserRow } from "../db/schema.js";
 import { configuredAdminSubject } from "./adminSubject.js";
+
+/** An account's stored AI-processing consent record. */
+export interface StoredAiConsent {
+  /** The wording version agreed to, or null when consent was never given. */
+  version: string | null;
+  consentedAt: Date | null;
+  withdrawnAt: Date | null;
+}
 
 /** An application account with its authorisation role. */
 export interface StoredUser {
@@ -15,6 +27,8 @@ export interface StoredUser {
   location: AthleteLocation | null;
   /** Whether the athlete wants a food log and diet advice. */
   dietAdvice: boolean;
+  /** Separate consent required before athlete data is sent to AI. */
+  aiConsent: StoredAiConsent;
   createdAt: Date;
 }
 
@@ -23,6 +37,8 @@ export interface UserSettingsPatch {
   timezone?: string | null | undefined;
   location?: AthleteLocation | null | undefined;
   dietAdvice?: boolean | undefined;
+  /** True grants the current wording version; false withdraws immediately. */
+  aiConsent?: boolean | undefined;
 }
 
 /**
@@ -70,6 +86,11 @@ function toStoredUser(row: UserRow): StoredUser {
           }
         : null,
     dietAdvice: row.dietAdvice,
+    aiConsent: {
+      version: row.aiConsentVersion,
+      consentedAt: row.aiConsentAt,
+      withdrawnAt: row.aiConsentWithdrawnAt,
+    },
     createdAt: row.createdAt,
   };
 }
@@ -179,6 +200,17 @@ export const dbUserStore: UserStore = {
   },
 
   async updateSettings(sub, update) {
+    const now = new Date();
+    const consentColumns =
+      update.aiConsent === undefined
+        ? {}
+        : update.aiConsent
+          ? {
+              aiConsentVersion: AI_CONSENT_VERSION,
+              aiConsentAt: now,
+              aiConsentWithdrawnAt: null,
+            }
+          : { aiConsentWithdrawnAt: now };
     const [updated] = await db
       .update(users)
       .set({
@@ -187,7 +219,8 @@ export const dbUserStore: UserStore = {
           ? locationColumns(update.location)
           : {}),
         dietAdvice: update.dietAdvice,
-        updatedAt: new Date(),
+        ...consentColumns,
+        updatedAt: now,
       })
       .where(eq(users.authSubject, sub))
       .returning();

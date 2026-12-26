@@ -97,6 +97,31 @@ function PrivacyDataSections() {
         </p>
       </section>
 
+      <section aria-labelledby="ai-processing" className="flex flex-col gap-3">
+        <h2 id="ai-processing" className="text-2xl font-semibold">
+          AI processing and consent
+        </h2>
+        <p className="text-base text-muted-foreground">
+          AI coaching is separate from the rest of the app and is off until you
+          explicitly allow it in Settings with an unticked, separate consent.
+          With your consent, Killing It sends the training, health, notes, meal
+          and location-based weather data needed for a coaching request to
+          OpenRouter and the AI model provider selected for that request, so the
+          AI coach can create and revise plans, analyse activities, write
+          replies and reviews, and estimate meal nutrition. The app's
+          activities, calendar and fitness charts keep working without AI
+          consent.
+        </p>
+        <p className="text-base text-muted-foreground">
+          You can withdraw AI consent at any time in Settings. Withdrawal takes
+          effect immediately, stops new AI requests and cancels any coach run in
+          progress. The app stores the consent wording version, the time you
+          gave it and the time you withdrew it. If the wording changes in a way
+          that matters, such as a new purpose or recipient, the app asks for
+          consent again before your next AI call.
+        </p>
+      </section>
+
       <section
         aria-labelledby="third-party-services"
         className="flex flex-col gap-3"

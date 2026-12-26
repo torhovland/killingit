@@ -16,6 +16,8 @@ interface CoachPlanSectionProps {
   refreshKey: number;
   /** An OpenRouter key must be configured to generate a plan from stored activities. */
   ready: boolean;
+  /** Whether AI consent, rather than the OpenRouter key, is what is missing. */
+  aiConsentRequired?: boolean;
   /** Whether the athlete wants the food log and its calorie panel. */
   dietAdvice?: boolean;
   /** Called when a generation finishes, so activity analyses can be reloaded. */
@@ -34,6 +36,7 @@ interface CoachPlanSectionProps {
 export function CoachPlanSection({
   refreshKey,
   ready,
+  aiConsentRequired = false,
   dietAdvice = false,
   onGenerated,
 }: CoachPlanSectionProps) {
@@ -78,8 +81,9 @@ export function CoachPlanSection({
           className="flex flex-wrap items-center justify-between gap-2 rounded p-3 text-base"
         >
           <span className="text-muted-foreground">
-            Add an OpenRouter API key in Settings to generate your training
-            plan.
+            {aiConsentRequired
+              ? "Allow AI coaching in Settings to generate your training plan. Your activities and calendar keep working without it."
+              : "Add an OpenRouter API key in Settings to generate your training plan."}
           </span>
           <Button
             type="button"
