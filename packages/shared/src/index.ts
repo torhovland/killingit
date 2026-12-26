@@ -37,6 +37,7 @@ export * from "./plan.js";
 export * from "./planChangeScope.js";
 export * from "./questions.js";
 export * from "./review.js";
+export * from "./terms.js";
 export * from "./trainingLoad.js";
 export * from "./user.js";
 export * from "./wallClock.js";

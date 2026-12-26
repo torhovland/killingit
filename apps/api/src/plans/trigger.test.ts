@@ -63,6 +63,7 @@ const user = {
   timezone: null,
   location: null,
   dietAdvice: false,
+  terms: { version: null, acceptedAt: null },
   createdAt: new Date("2026-11-12T00:00:00Z"),
 };
 

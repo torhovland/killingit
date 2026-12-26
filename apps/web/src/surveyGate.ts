@@ -1,13 +1,15 @@
 import { pageWidthClass, type Page } from "./navigation";
 
 /** What the survey gate decides for the page the URL asks for. */
-export type SurveyGate = "page" | "wait" | "survey";
+export type SurveyGate = "page" | "wait" | "survey" | "terms";
 
 export interface SurveyGateInput {
   /** The page the URL asks for. */
   page: Page;
   /** Whether an unanswered question holds the athlete back; false before load. */
   surveyRequired: boolean;
+  /** Whether the athlete accepted the current terms of service. */
+  termsAccepted: boolean;
   /** Whether the signed-in account is the admin. */
   isAdmin: boolean;
   /** Whether the account is signed in but its role has not loaded yet. */
@@ -23,9 +25,13 @@ export interface SurveyGateInput {
 export function surveyGate({
   page,
   surveyRequired,
+  termsAccepted,
   isAdmin,
   rolePending,
 }: SurveyGateInput): SurveyGate {
+  if (!termsAccepted) {
+    return "terms";
+  }
   if (!surveyRequired) {
     return "page";
   }

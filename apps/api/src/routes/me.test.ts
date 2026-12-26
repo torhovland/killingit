@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { Auth0Provider } from "../auth/auth0.js";
+import { TERMS_VERSION } from "@killingit/shared";
 import { createApp } from "../index.js";
 import type { UserStore } from "../users/store.js";
 import { apiRequest } from "../testFixtures/request.js";
@@ -25,6 +26,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      terms: { version: null, acceptedAt: null },
       createdAt: new Date(0),
     }),
   getById: (id) =>
@@ -35,6 +37,7 @@ const userStore: UserStore = {
       timezone: null,
       location: null,
       dietAdvice: false,
+      terms: { version: null, acceptedAt: null },
       createdAt: new Date(0),
     }),
   updateSettings: (sub, settings) =>
@@ -46,6 +49,13 @@ const userStore: UserStore = {
       location: settings.location !== undefined ? settings.location : null,
       dietAdvice:
         settings.dietAdvice !== undefined ? settings.dietAdvice : false,
+      terms:
+        settings.acceptTerms === true
+          ? {
+              version: TERMS_VERSION,
+              acceptedAt: new Date(0),
+            }
+          : { version: null, acceptedAt: null },
       createdAt: new Date(0),
     }),
   deleteUser: (sub) => {
@@ -225,6 +235,31 @@ describe("GET /api/me", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { dietAdvice: boolean };
     expect(body.dietAdvice).toBe(true);
+  });
+
+  it("records the terms version and time when the athlete accepts", async () => {
+    const res = await app.fetch(
+      apiRequest("http://localhost/api/me", {
+        method: "PATCH",
+        headers: {
+          authorization: `Bearer ${validToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ acceptTerms: true }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      terms: {
+        accepted: boolean;
+        version: string | null;
+        acceptedAt: string | null;
+      };
+    };
+    expect(body.terms.accepted).toBe(true);
+    expect(body.terms.version).toBe(TERMS_VERSION);
+    expect(body.terms.acceptedAt).not.toBeNull();
   });
 
   it("rejects out-of-range coordinates and an empty patch", async () => {

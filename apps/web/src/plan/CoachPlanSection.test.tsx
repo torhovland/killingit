@@ -300,6 +300,18 @@ describe("CoachPlanSection", () => {
     await waitFor(() => expect(onGenerated).toHaveBeenCalledTimes(1));
   });
 
+  it("labels the coach as AI and not medical advice", async () => {
+    stubPlanServer(() => respond(planResponse()));
+    render(section(0));
+
+    expect((await screen.findByTestId("coach-ai-label")).textContent).toContain(
+      "AI-generated coaching",
+    );
+    expect(screen.getByTestId("coach-ai-label").textContent).toContain(
+      "Not medical advice",
+    );
+  });
+
   it("does not spend a generation on a stale plan until setup is ready", async () => {
     const server = stubPlanServer(() => respond(planResponse({ stale: true })));
 

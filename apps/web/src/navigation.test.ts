@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   PAGES,
   PRIVACY_PATH,
+  REPORT_ABUSE_PATH,
+  TERMS_PATH,
   pageForPath,
   pageLabel,
   pageWidthClass,
@@ -44,6 +46,10 @@ describe("page routes", () => {
     expect(publicPageForPath("/privacy/")).toBe("privacy");
     expect(publicPageForPath("/nope")).toBeNull();
     expect(pageForPath("/privacy")).toBeNull();
+    expect(TERMS_PATH).toBe("/terms");
+    expect(publicPageForPath("/terms")).toBe("terms");
+    expect(REPORT_ABUSE_PATH).toBe("/report-abuse");
+    expect(publicPageForPath("/report-abuse")).toBe("reportAbuse");
     expect(publicPageForPath("/oauth2")).toBe("oauth2");
     expect(pageForPath("/oauth2")).toBeNull();
   });

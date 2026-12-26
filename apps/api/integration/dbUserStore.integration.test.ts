@@ -1,5 +1,6 @@
 import "./setup.js";
 import { describe, expect, it } from "bun:test";
+import { TERMS_VERSION } from "@killingit/shared";
 import { db } from "../src/db/index.js";
 import { foodEntries, users } from "../src/db/schema.js";
 import { dbPlanGenerationStore, dbPlanStore } from "../src/plans/store.js";
@@ -62,6 +63,17 @@ describe("dbUserStore", () => {
     const stored = await db.select({ role: users.role }).from(users);
     expect(stored.some((row) => row.role === "admin")).toBe(false);
     expect(stored).toHaveLength(2);
+  });
+
+  it("records the accepted terms version and time per account", async () => {
+    const user = await dbUserStore.ensureUser("auth0|terms-athlete");
+    expect(user.terms).toEqual({ version: null, acceptedAt: null });
+
+    const accepted = await dbUserStore.updateSettings(user.sub, {
+      acceptTerms: true,
+    });
+    expect(accepted.terms.version).toBe(TERMS_VERSION);
+    expect(accepted.terms.acceptedAt).toBeInstanceOf(Date);
   });
 
   it("removes every row the account owns when it is deleted", async () => {

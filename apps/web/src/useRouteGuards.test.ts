@@ -9,6 +9,12 @@ const MEMBER: CurrentUser = {
   timezone: null,
   location: null,
   dietAdvice: false,
+  terms: {
+    version: "terms-2026-12-26",
+    acceptedAt: "2026-12-26T10:00:00.000Z",
+    accepted: true,
+    requiredVersion: "terms-2026-12-26",
+  },
 };
 
 const ADMIN: CurrentUser = { ...MEMBER, role: "admin" };
@@ -127,6 +133,53 @@ describe("useRouteGuards", () => {
 
     expect(window.location.pathname).toBe("/coach");
     expect(window.location.search).toBe("");
+  });
+
+  it("holds an athlete who has not accepted the terms", () => {
+    openPath("/calendar");
+
+    const { result } = renderGuards({
+      signedIn: true,
+      loadingUser: false,
+      user: {
+        ...MEMBER,
+        terms: {
+          version: null,
+          acceptedAt: null,
+          accepted: false,
+          requiredVersion: "terms-2026-12-26",
+        },
+      },
+      isAdmin: false,
+      surveyRequired: false,
+    });
+
+    expect(result.current.gate).toBe("terms");
+    expect(window.location.pathname).toBe("/calendar");
+  });
+
+  it("keeps the public terms and abuse pages open to signed-out visitors", () => {
+    openPath("/terms");
+    const terms = renderGuards({
+      signedIn: false,
+      loadingUser: false,
+      user: null,
+      isAdmin: false,
+      surveyRequired: false,
+    });
+    expect(terms.result.current.publicPage).toBe("terms");
+    expect(window.location.pathname).toBe("/terms");
+
+    openPath("/report-abuse");
+    const abuse = renderGuards({
+      signedIn: false,
+      loadingUser: false,
+      user: null,
+      isAdmin: false,
+      surveyRequired: false,
+    });
+    expect(abuse.result.current.publicPage).toBe("reportAbuse");
+    expect(window.location.pathname).toBe("/report-abuse");
   });
 
   it("sends an unanswered survey to the survey page", () => {

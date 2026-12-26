@@ -53,6 +53,8 @@ interface PublicPageDefinition {
  */
 const PUBLIC_PAGE_DEFINITIONS = {
   privacy: { path: "/privacy" },
+  terms: { path: "/terms" },
+  reportAbuse: { path: "/report-abuse" },
   oauth2: { path: "/oauth2" },
 } as const satisfies Record<string, PublicPageDefinition>;
 
@@ -62,6 +64,12 @@ const PUBLIC_PAGES = Object.keys(PUBLIC_PAGE_DEFINITIONS) as PublicPage[];
 
 /** The public privacy policy URL, linked from the app footer. */
 export const PRIVACY_PATH = PUBLIC_PAGE_DEFINITIONS.privacy.path;
+
+/** The public terms of service URL, linked from the app footer. */
+export const TERMS_PATH = PUBLIC_PAGE_DEFINITIONS.terms.path;
+
+/** The public abuse-reporting URL, linked from the app footer. */
+export const REPORT_ABUSE_PATH = PUBLIC_PAGE_DEFINITIONS.reportAbuse.path;
 
 const NavigationContext = createContext<(page: Page) => void>(() => {});
 

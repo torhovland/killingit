@@ -15,6 +15,7 @@ const admin: StoredUser = {
   timezone: null,
   location: null,
   dietAdvice: false,
+  terms: { version: null, acceptedAt: null },
   createdAt: new Date(0),
 };
 

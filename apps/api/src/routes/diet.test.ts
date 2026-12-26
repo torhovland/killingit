@@ -105,6 +105,7 @@ function userStore(withDietAdvice: boolean): UserStore {
     timezone: null,
     location: null,
     dietAdvice: withDietAdvice,
+    terms: { version: null, acceptedAt: null },
     createdAt: new Date(0),
   });
   return {

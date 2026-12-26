@@ -44,6 +44,12 @@ const ATHLETE: CurrentUser = {
   timezone: "Europe/Oslo",
   location: OSLO,
   dietAdvice: false,
+  terms: {
+    version: "terms-2026-12-26",
+    acceptedAt: "2026-12-26T10:00:00.000Z",
+    accepted: true,
+    requiredVersion: "terms-2026-12-26",
+  },
 };
 
 const originalFetch = globalThis.fetch;
