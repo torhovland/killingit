@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  garminConnectResponseSchema,
   garminConnectionStatusSchema,
   type GarminConnectionStatus,
 } from "@killingit/shared";
@@ -7,48 +8,55 @@ import { useAuth } from "../auth";
 import { requestParsed } from "../fetchAuthed";
 import { reportError } from "../reportError";
 import { Button } from "../components/Button";
-import { Input } from "../components/Input";
 
 interface GarminSectionProps {
-  connected: boolean;
-  onConnected: (status: GarminConnectionStatus) => void;
+  status: GarminConnectionStatus;
+  onStatusChanged: (status: GarminConnectionStatus) => void;
 }
 
 /**
- * Garmin credential entry (ADR 0003 amendment). Credentials are validated by
- * the API before being stored encrypted and are never sent back to the client.
- * Activity sync and display live in the coaching dashboard.
+ * Official Garmin Connect connection. The browser starts PKCE OAuth through
+ * the API and never handles the Garmin client secret or tokens.
  */
-export function GarminSection({ connected, onConnected }: GarminSectionProps) {
+export function GarminSection({ status, onStatusChanged }: GarminSectionProps) {
   const auth = useAuth();
-  const [editing, setEditing] = useState(!connected);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<"connecting" | "disconnecting" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function submitCredentials(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
-    setSaving(true);
+  async function connect(): Promise<void> {
+    setBusy("connecting");
     setError(null);
     try {
-      const parsed = await requestParsed(
-        "/api/garmin/credentials",
+      const response = await requestParsed(
+        "/api/garmin/connect",
+        auth,
+        garminConnectResponseSchema,
+        "Starting the Garmin connection",
+        { method: "POST" },
+      );
+      window.location.assign(response.authorizationUrl);
+    } catch (err: unknown) {
+      setError(reportError(err));
+      setBusy(null);
+    }
+  }
+
+  async function disconnect(): Promise<void> {
+    setBusy("disconnecting");
+    setError(null);
+    try {
+      const response = await requestParsed(
+        "/api/garmin/connection",
         auth,
         garminConnectionStatusSchema,
-        "Connecting to Garmin",
-        {
-          method: "POST",
-          json: { username, password },
-        },
+        "Disconnecting Garmin",
+        { method: "DELETE" },
       );
-      setPassword("");
-      setEditing(false);
-      onConnected(parsed);
+      onStatusChanged(response);
     } catch (err: unknown) {
       setError(reportError(err));
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   }
 
@@ -56,85 +64,73 @@ export function GarminSection({ connected, onConnected }: GarminSectionProps) {
     return null;
   }
 
-  if (connected && !editing) {
+  if (status.connected) {
     return (
-      <section className="flex flex-col gap-1" data-testid="garmin-status">
+      <section className="flex flex-col gap-2" data-testid="garmin-status">
         <p className="text-base text-success">Garmin connected</p>
+        <p className="text-base text-muted-foreground">
+          Garmin sends your completed activities, workout details and health
+          data you choose to share to Killing It. Disconnecting revokes the
+          connection and stops collection.
+        </p>
+        {error && (
+          <p className="text-destructive" data-testid="garmin-error">
+            {error}
+          </p>
+        )}
         <Button
           type="button"
           variant="secondary"
           size="md"
           className="self-start"
-          onClick={() => setEditing(true)}
-          data-testid="garmin-edit-credentials"
+          disabled={busy !== null}
+          onClick={() => void disconnect()}
+          data-testid="garmin-disconnect"
         >
-          Update Garmin credentials
+          {busy === "disconnecting" ? "Disconnecting…" : "Disconnect Garmin"}
         </Button>
       </section>
     );
   }
 
+  if (!status.available) {
+    return (
+      <section className="flex flex-col gap-2" data-testid="garmin-unavailable">
+        <p className="text-base text-muted-foreground">
+          Garmin connection is not available in this environment. Non-production
+          environments use synthetic activity data.
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-2xl font-semibold">
-        {connected ? "Update Garmin credentials" : "Connect Garmin"}
-      </h2>
+    <section className="flex flex-col gap-2" data-testid="garmin-connect">
+      <p className="text-base text-muted-foreground">
+        Connect your Garmin account to import your completed activities, workout
+        details and health data through the Garmin Connect Developer Program. We
+        do not receive or store your Garmin password.{" "}
+        <a href="/privacy" className="underline hover:no-underline">
+          Read the privacy policy
+        </a>
+        .
+      </p>
       {error && (
         <p className="text-destructive" data-testid="garmin-error">
           {error}
         </p>
       )}
-      <form
-        onSubmit={(e) => void submitCredentials(e)}
-        className="flex flex-col gap-2"
-        data-testid="garmin-credentials-form"
+      <Button
+        type="button"
+        variant="primary"
+        size="lg"
+        className="self-start"
+        disabled={busy !== null}
+        onClick={() => void connect()}
+        data-testid="garmin-connect-button"
       >
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            type="text"
-            name="username"
-            placeholder="Garmin email"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            size="line"
-            autoComplete="username"
-          />
-          <Input
-            type="password"
-            name="password"
-            placeholder="Garmin password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            size="line"
-            autoComplete="current-password"
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={saving || !username || !password}
-          >
-            {saving ? "Saving…" : "Save"}
-          </Button>
-          {connected && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              onClick={() => {
-                setUsername("");
-                setPassword("");
-                setError(null);
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </Button>
-          )}
-        </div>
-      </form>
+        {busy === "connecting" ? "Connecting…" : "Connect Garmin"}
+      </Button>
     </section>
   );
 }

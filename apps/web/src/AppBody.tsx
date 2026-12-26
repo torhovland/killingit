@@ -6,6 +6,7 @@ import { CurrentUserLoadError } from "./CurrentUserProvider";
 import { PageOutlet } from "./PageOutlet";
 import { PlanGenerationProvider } from "./plan/PlanGenerationProvider";
 import { SignInPage } from "./SignInPage";
+import { GarminCallbackPage } from "./garmin/GarminCallbackPage";
 import { PrivacyPolicyPage } from "./privacy/PrivacyPolicyPage";
 import { Button } from "./components/Button";
 import { cn } from "./components/cn";
@@ -66,6 +67,8 @@ export function AppBody(props: AppBodyProps) {
       <PlanGenerationProvider>
         {publicPage === "privacy" ? (
           <PrivacyPolicyPage />
+        ) : publicPage === "oauth2" ? (
+          <GarminCallbackPage />
         ) : (
           <>
             <CurrentUserLoadError />

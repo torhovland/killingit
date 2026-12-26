@@ -38,12 +38,14 @@ describe("page routes", () => {
     expect(pageForPath("/nope")).toBeNull();
   });
 
-  it("resolves the public privacy policy route outside the app pages", () => {
+  it("resolves the public privacy policy and OAuth callback routes", () => {
     expect(PRIVACY_PATH).toBe("/privacy");
     expect(publicPageForPath("/privacy")).toBe("privacy");
     expect(publicPageForPath("/privacy/")).toBe("privacy");
     expect(publicPageForPath("/nope")).toBeNull();
     expect(pageForPath("/privacy")).toBeNull();
+    expect(publicPageForPath("/oauth2")).toBe("oauth2");
+    expect(pageForPath("/oauth2")).toBeNull();
   });
 
   it("labels the pages for the account menu", () => {

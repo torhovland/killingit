@@ -148,12 +148,12 @@ export function SettingsPage({
           <Card as="section" className="flex flex-col gap-3">
             <h3 className="text-2xl font-semibold">Garmin</h3>
             <GarminSection
-              connected={garmin.connected}
-              onConnected={(connected) =>
+              status={garmin}
+              onStatusChanged={(status) =>
                 setData((previous) =>
                   previous === null
                     ? previous
-                    : { ...previous, garmin: connected },
+                    : { ...previous, garmin: status },
                 )
               }
             />

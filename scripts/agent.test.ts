@@ -205,17 +205,6 @@ describe("agent.sh sql", () => {
 });
 
 describe("agent.sh logs", () => {
-  it("reads the sidecar service for the garmin argument", async () => {
-    const test = await runAgent(["logs", "garmin"]);
-    expect(test.exitCode).toBe(0);
-    expect(test.gcloud).toContain("killingit-garmin-test");
-    expect(test.gcloud).toContain("100");
-
-    const prod = await runAgent(["logs", "garmin", "--env", "prod"]);
-    expect(prod.exitCode).toBe(0);
-    expect(prod.gcloud).toContain("killingit-garmin");
-  });
-
   it("reads the API service for the api argument", async () => {
     const run = await runAgent(["logs", "api", "--tail", "25"]);
 
@@ -271,10 +260,10 @@ describe("agent.sh usage", () => {
   });
 
   it("refuses an unknown service", async () => {
-    const run = await runAgent(["logs", "database"]);
+    const run = await runAgent(["logs", "garmin"]);
 
     expect(run.exitCode).not.toBe(0);
-    expect(run.stderr).toContain("unknown service: database");
+    expect(run.stderr).toContain("unknown service: garmin");
     expect(run.stderr).toContain("Usage:");
     expect(run.gcloud).toEqual([]);
   });

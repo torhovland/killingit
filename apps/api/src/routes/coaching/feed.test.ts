@@ -1,13 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ActivityFeed } from "../../coaching/feed/presenter.js";
-import {
-  GarminCredentialsError,
-  LlmCredentialsError,
-} from "../../coaching/feed/errors.js";
-import {
-  GarminNotConnectedError,
-  GarminSidecarError,
-} from "../../garmin/client.js";
+import { LlmCredentialsError } from "../../coaching/feed/errors.js";
 import { LlmAuthError, LlmProviderError } from "../../llm/openrouter.js";
 import type { StoredPlan } from "../../plans/store.js";
 import {
@@ -242,48 +235,6 @@ describe("coaching activity analysis", () => {
 
 describe("coaching activity feed failures", () => {
   const failures = [
-    {
-      name: "a Garmin account that is not connected",
-      error: new GarminNotConnectedError(),
-      status: 409,
-      code: "garmin_not_connected",
-      message: "Not connected to Garmin",
-    },
-    {
-      name: "Garmin credentials the sidecar rejects",
-      error: new GarminSidecarError("invalid Garmin credentials", 422, {
-        code: "garmin_auth_failed",
-      }),
-      status: 422,
-      code: "garmin_auth_failed",
-      message: "invalid Garmin credentials",
-    },
-    {
-      name: "a Garmin rate limit",
-      error: new GarminSidecarError("Garmin is rate limiting", 429),
-      status: 429,
-      code: "too_many_requests",
-      message: "Garmin is rate limiting",
-    },
-    {
-      name: "a malformed sidecar payload",
-      error: new GarminSidecarError(
-        "sidecar returned a malformed activities payload",
-      ),
-      status: 503,
-      code: "service_unavailable",
-      message: "sidecar returned a malformed activities payload",
-    },
-    {
-      name: "stored Garmin credentials that cannot be decrypted",
-      error: new GarminCredentialsError(
-        "Garmin credentials are unavailable (check GARMIN_CREDENTIALS_KEY)",
-      ),
-      status: 503,
-      code: "service_unavailable",
-      message:
-        "Garmin credentials are unavailable (check GARMIN_CREDENTIALS_KEY)",
-    },
     {
       name: "a stored OpenRouter key that cannot be decrypted",
       error: new LlmCredentialsError(

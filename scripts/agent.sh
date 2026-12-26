@@ -11,7 +11,7 @@
 #   - psql    (or `docker run` as fallback)
 #
 # Usage:
-#   scripts/agent.sh logs <api|garmin> [--env test|prod] [--tail N]
+#   scripts/agent.sh logs api [--env test|prod] [--tail N]
 #   scripts/agent.sh sql "<query>" [--env test|prod] [--write]
 #
 set -euo pipefail
@@ -27,10 +27,10 @@ log() { printf 'agent> %s\n' "$*" >&2; }
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  scripts/agent.sh logs <api|garmin> [--env test|prod] [--tail N]
+  scripts/agent.sh logs api [--env test|prod] [--tail N]
   scripts/agent.sh sql "<query>" [--env test|prod] [--write]
 
-  logs   Read Cloud Run logs: the API (api) or the Garmin sidecar (garmin).
+  logs   Read Cloud Run logs for the API (api).
   sql    Run one SQL query against the Neon database.
 
   --env test|prod   Target environment (default: test).
@@ -101,7 +101,7 @@ shift
 
 case "$cmd" in
   logs)
-    [[ $# -gt 0 ]] || die "logs requires a service (api|garmin)"
+    [[ $# -gt 0 ]] || die "logs requires a service (api)"
     if ((WRITE)); then
       die "--write is only valid for sql"
     fi
@@ -111,8 +111,7 @@ case "$cmd" in
 
     case "$service" in
       api) service="killingit-api" ;;
-      garmin) service="killingit-garmin" ;;
-      *) die "unknown service: ${service} (expected api or garmin)" ;;
+      *) die "unknown service: ${service} (expected api)" ;;
     esac
 
     [[ -n "$PROJECT" ]] || die "GCP_PROJECT is not set."

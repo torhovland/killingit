@@ -32,7 +32,6 @@ import {
   integer,
   jsonb,
   pgTable,
-  primaryKey,
   serial,
   text,
   timestamp,
@@ -270,28 +269,6 @@ export type AthleteDailyMetricRow = typeof athleteDailyMetrics.$inferSelect;
 export type NewAthleteDailyMetricRow = typeof athleteDailyMetrics.$inferInsert;
 
 /**
- * Per-day watermark for the Garmin daily health sync. A row is written only
- * after that day's values are stored, so a rate-limited backfill resumes on the
- * next visit instead of restarting.
- */
-export const garminDailySync = pgTable(
-  "garmin_daily_sync",
-  {
-    userId: integer("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    date: text("date").notNull(),
-    syncedAt: timestamp("synced_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [primaryKey({ columns: [table.userId, table.date] })],
-);
-
-export type GarminDailySyncRow = typeof garminDailySync.$inferSelect;
-export type NewGarminDailySyncRow = typeof garminDailySync.$inferInsert;
-
-/**
  * One threshold measurement per sport, measure, and day: cycling FTP, running
  * threshold pace, threshold heart rate, and any other measure the athlete
  * states. `measure` is a free lower-case key and `label` is what the athlete
@@ -338,9 +315,10 @@ export type AthleteThresholdRow = typeof athleteThresholds.$inferSelect;
 export type NewAthleteThresholdRow = typeof athleteThresholds.$inferInsert;
 
 /**
- * One Garmin connection per account. Username and password are stored
- * AES-256-GCM-encrypted, with the account id as additional authenticated data;
- * ciphertext is never serialized.
+ * One Garmin OAuth connection per account. Tokens are stored AES-256-GCM
+ * encrypted with the account id as additional authenticated data; ciphertext
+ * is never serialized. The Garmin user id is stable across reconnects and
+ * matches push notifications to the account.
  */
 export const garminConnections = pgTable(
   "garmin_connections",
@@ -349,17 +327,98 @@ export const garminConnections = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    usernameEncrypted: text("username_encrypted").notNull(),
-    passwordEncrypted: text("password_encrypted").notNull(),
+    garminUserId: text("garmin_user_id").notNull(),
+    accessTokenEncrypted: text("access_token_encrypted").notNull(),
+    refreshTokenEncrypted: text("refresh_token_encrypted").notNull(),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }).notNull(),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+      withTimezone: true,
+    }),
+    connectedAt: timestamp("connected_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (table) => [uniqueIndex("garmin_connections_user_id_idx").on(table.userId)],
+  (table) => [
+    uniqueIndex("garmin_connections_user_id_idx").on(table.userId),
+    uniqueIndex("garmin_connections_garmin_user_id_idx").on(table.garminUserId),
+  ],
 );
 
 export type GarminConnection = typeof garminConnections.$inferSelect;
 export type NewGarminConnection = typeof garminConnections.$inferInsert;
+
+/**
+ * One in-flight Garmin OAuth authorization per browser flow. Only the hash of
+ * the state is stored; the PKCE verifier is encrypted with the account binding
+ * and consumed once when the callback arrives.
+ */
+export const garminOAuthStates = pgTable(
+  "garmin_oauth_states",
+  {
+    stateHash: text("state_hash").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeVerifierEncrypted: text("code_verifier_encrypted").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("garmin_oauth_states_user_id_idx").on(table.userId)],
+);
+
+export type GarminOAuthState = typeof garminOAuthStates.$inferSelect;
+export type NewGarminOAuthState = typeof garminOAuthStates.$inferInsert;
+
+/**
+ * Durable inbox for Garmin push notifications. Each summary item is stored
+ * before the API acknowledges the delivery, with a unique summary type and id
+ * so a retried notification is processed on idempotently. Rows are removed when
+ * the Garmin connection is disconnected or the account is deleted.
+ */
+export const garminPushEvents = pgTable(
+  "garmin_push_events",
+  {
+    id: serial("id").primaryKey(),
+    // Null until a matching connection is known, so account deletion still
+    // cascades for events that arrived after the connection was stored.
+    userId: integer("user_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
+    summaryType: text("summary_type").notNull(),
+    garminUserId: text("garmin_user_id").notNull(),
+    summaryId: text("summary_id").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+  },
+  (table) => [
+    uniqueIndex("garmin_push_events_garmin_user_type_summary_idx").on(
+      table.garminUserId,
+      table.summaryType,
+      table.summaryId,
+    ),
+    index("garmin_push_events_processed_at_id_idx").on(
+      table.processedAt,
+      table.id,
+    ),
+    index("garmin_push_events_user_id_idx").on(table.userId),
+    check("garmin_push_events_attempts_check", sql`${table.attempts} >= 0`),
+  ],
+);
+
+export type GarminPushEvent = typeof garminPushEvents.$inferSelect;
+export type NewGarminPushEvent = typeof garminPushEvents.$inferInsert;
 
 /**
  * One LLM provider configuration per account. The API key is

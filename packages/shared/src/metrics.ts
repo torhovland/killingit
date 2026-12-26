@@ -185,21 +185,11 @@ export type FitnessBody = z.infer<typeof fitnessBodySchema>;
  * One body-composition sample normalized from Garmin. Either value may be
  * missing: not every scale records body fat, and a weigh-in may omit it.
  */
-const garminBodyMetricSampleSchema = z
-  .object({
-    date: planDateSchema,
-    weightKg: z.number().positive().max(500).optional(),
-    bodyFatPercent: z.number().positive().max(75).optional(),
-  })
-  .refine(
-    (sample) =>
-      sample.weightKg !== undefined || sample.bodyFatPercent !== undefined,
-    { message: "A body metric sample needs a weight or a body-fat percentage" },
-  );
-
-export type GarminBodyMetricSample = z.infer<
-  typeof garminBodyMetricSampleSchema
->;
+export type GarminBodyMetricSample = {
+  date: string;
+  weightKg?: number;
+  bodyFatPercent?: number;
+};
 
 /**
  * One dated measurement the athlete stated in their own words, as the coach
@@ -227,21 +217,10 @@ export type AthleteMetricStatement = z.infer<
   typeof athleteMetricStatementSchema
 >;
 
-/** Response body of the Garmin sidecar's metric sync. */
-const garminFtpSampleSchema = z.object({
-  date: planDateSchema,
-  watts: z.number().int().min(50).max(2000),
-});
-
-export type GarminFtpSample = z.infer<typeof garminFtpSampleSchema>;
-
-export const garminMetricsResponseSchema = z.object({
-  metrics: z.array(garminBodyMetricSampleSchema).default([]),
-  /** Garmin's historic cycling FTP, oldest first. */
-  ftp: z.array(garminFtpSampleSchema).default([]),
-});
-
-export type GarminMetricsResponse = z.infer<typeof garminMetricsResponseSchema>;
+export type GarminFtpSample = {
+  date: string;
+  watts: number;
+};
 
 /**
  * Turns an activity type or a session description into the sport a threshold is

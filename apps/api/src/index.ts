@@ -33,11 +33,20 @@ import { createWeatherRoute } from "./routes/weather.js";
 import { dbUserStore } from "./users/store.js";
 
 /**
- * The only `/api` routes reachable without a bearer token. Every other request
- * under `/api` is authenticated before it reaches a handler, so adding,
- * moving, or re-mounting a route can never make it public by accident.
+ * The only `/api` routes reachable without a bearer token: the health check
+ * and Garmin's push webhook, whose unguessable path token is verified by the
+ * route itself. Every other request under `/api` is authenticated before it
+ * reaches a handler, so adding, moving, or re-mounting a route can never make
+ * it public by accident.
  */
-const PUBLIC_API_PATHS: ReadonlySet<string> = new Set(["/api/health"]);
+const PUBLIC_API_PATH_PATTERNS: readonly RegExp[] = [
+  /^\/api\/health$/,
+  /^\/api\/garmin\/webhook\/[^/]+$/,
+];
+
+function isPublicApiPath(path: string): boolean {
+  return PUBLIC_API_PATH_PATTERNS.some((pattern) => pattern.test(path));
+}
 
 // The provider is created lazily on the first protected request so module
 // import stays side-effect-free (mirroring how Sentry is a no-op without a
@@ -48,7 +57,7 @@ let cachedAuth: AuthProvider | null = null;
 /** Runs `handler` unless the request is one of the allowlisted public paths. */
 function unlessPublic(handler: MiddlewareHandler): MiddlewareHandler {
   return async (c, next) =>
-    PUBLIC_API_PATHS.has(c.req.path) ? next() : handler(c, next);
+    isPublicApiPath(c.req.path) ? next() : handler(c, next);
 }
 
 /** Builds the Hono app. Dependencies are injectable so tests stay DB-free. */

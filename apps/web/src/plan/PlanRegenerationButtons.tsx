@@ -15,28 +15,18 @@ import { getToday } from "../useToday";
 type PlanAction = Extract<PlanGenerateMode, "newSeason" | "updateSeason">;
 
 interface IntegrationSetup {
-  garminConnected: boolean;
   llmConfigured: boolean;
 }
 
 /**
  * The setup the athlete still needs before a new season can be planned, or
- * `null` when Garmin and OpenRouter are both ready.
+ * `null` when OpenRouter is configured. Garmin data arrives in the stored
+ * activity history, so a live Garmin connection is not required.
  */
-function seasonSetupNotice({
-  garminConnected,
-  llmConfigured,
-}: IntegrationSetup): string | null {
-  if (garminConnected && llmConfigured) {
-    return null;
-  }
-  const missing = [
-    ...(garminConnected ? [] : ["Garmin"]),
-    ...(llmConfigured ? [] : ["an OpenRouter API key"]),
-  ];
-  const joined =
-    missing.length === 2 ? `${missing[0]} and ${missing[1]}` : missing[0];
-  return `Set up ${joined} in Settings before planning a new season.`;
+function seasonSetupNotice({ llmConfigured }: IntegrationSetup): string | null {
+  return llmConfigured
+    ? null
+    : "Set up an OpenRouter API key in Settings before planning a new season.";
 }
 
 /**
@@ -55,7 +45,6 @@ function advisorySetupNotice(statuses: IntegrationStatuses): string | null {
     return null;
   }
   return seasonSetupNotice({
-    garminConnected: statuses.garmin.connected,
     llmConfigured: statuses.llm.configured,
   });
 }

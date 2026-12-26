@@ -23,9 +23,9 @@ wrong, and its defaults must never write to a database by accident.
    value, an invalid `--env`, a missing service, an unknown service, a missing
    database variable and a non-numeric `--tail` with the same usage text, and
    exit non-zero. No path may abort with Bash's `unbound variable` message.
-3. Read the service argument: `logs api` reads the API service, `logs garmin`
-   reads the Garmin sidecar (`killingit-garmin` / `killingit-garmin-test`, the
-   names `.github/workflows/deploy.yml` creates).
+3. Read the service argument: `logs api` reads the API service
+   (`killingit-api` / `killingit-api-test`, the names
+   `.github/workflows/deploy.yml` creates).
 4. Default to the `test` environment. `sql` selects exactly one connection
    variable: `DATABASE_URL_TEST` for `test`, `DATABASE_URL_PROD` for `prod`.
    Neither is used as a fallback for the other.
@@ -50,7 +50,7 @@ default_transaction_read_only=on`) unless `--write` asks for a read-write
 ### Commands
 
 ```text
-scripts/agent.sh logs <api|garmin> [--env test|prod] [--tail N]
+scripts/agent.sh logs api [--env test|prod] [--tail N]
 scripts/agent.sh sql "<query>" [--env test|prod] [--write]
 ```
 
@@ -79,8 +79,8 @@ positional is refused.
    a missing `--env` value, `--env staging`, a missing or unknown service and a
    non-numeric `--tail` print the usage text and exit non-zero, with no
    "unbound variable" text.
-4. `logs garmin` reads `killingit-garmin-test` under the default environment
-   and `killingit-garmin` under `--env prod`; `logs api` reads the API service.
+4. `logs api` reads the API service under the selected environment; an unknown
+   service such as `garmin` is refused.
 5. `scripts/agent.test.ts` covers the above under `bun run test`.
 6. `bun run typecheck`, `bun run lint` and `bun run format` pass.
 

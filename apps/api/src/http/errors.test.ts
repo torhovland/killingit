@@ -2,14 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import type { ApiErrorCode } from "@killingit/shared";
 import { Hono } from "hono";
 import { z } from "zod";
-import {
-  GarminCredentialsError,
-  LlmCredentialsError,
-} from "../coaching/feed/errors.js";
-import {
-  GarminNotConnectedError,
-  GarminSidecarError,
-} from "../garmin/client.js";
+import { LlmCredentialsError } from "../coaching/feed/errors.js";
 import { LlmModelChoiceError } from "../llm/client.js";
 import {
   createOpenRouterProvider,
@@ -150,7 +143,7 @@ describe("upstream error mapping", () => {
     expect(
       await answer(
         () =>
-          new TestUpstreamError("The Garmin login failed", {
+          new TestUpstreamError("The connection failed", {
             status: 422,
             code: "garmin_auth_failed",
           }),
@@ -316,12 +309,6 @@ describe("upstream failure statuses", () => {
   // Settings must never answer it (ADR 0036), or that retry is spent on a
   // failure it cannot solve.
   const failures: Array<[string, () => UpstreamError]> = [
-    ["GarminSidecarError", () => new GarminSidecarError("sidecar down")],
-    ["GarminNotConnectedError", () => new GarminNotConnectedError()],
-    [
-      "GarminCredentialsError",
-      () => new GarminCredentialsError("cannot decrypt Garmin credentials"),
-    ],
     ["LlmProviderError", () => new LlmProviderError("provider down")],
     ["LlmAuthError", () => new LlmAuthError("invalid OpenRouter key")],
     ["LlmTokenLimitError", () => new LlmTokenLimitError("truncated")],
@@ -347,7 +334,6 @@ describe("upstream failure statuses", () => {
   });
 
   it("carries the code its status alone cannot express", () => {
-    expect(new GarminNotConnectedError().code).toBe("garmin_not_connected");
     expect(new LlmAuthError("bad").code).toBe("llm_key_invalid");
   });
 });

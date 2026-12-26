@@ -1,6 +1,6 @@
 # ADR 0039: The Garmin supplementary pass runs in the background
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0070 (pull-based supplementary pass removed)
 - **Date:** 2026-11-14
 - **Deciders:** torhovland
 - **Related:** `docs/specs/garmin-daily-health-metrics.md`,
@@ -10,21 +10,21 @@
 ## Context
 
 The activity sync stores Garmin's 42-day activity window. Next to it, one
-shared fail-open pass in `apps/api/src/garmin/supplements.ts` refreshes Garmin's
+shared fail-open pass in the former Garmin supplements module refreshed Garmin's
 weigh-ins and historic FTP and backfills daily health and recovery. The
 daily-health part walks up to 43 dates one after another, because Garmin rate
 limits aggressive callers, and the per-day watermark it writes only helps on
 the _next_ pass.
 
 Both callers — the activity feed (`GET /api/coaching/activities`, through the
-feed's sync phase) and `GET /api/garmin/activities` — used to await that pass
+feed's sync phase) and the removed `GET /api/garmin/activities` — used to await that pass
 before answering. A first visit therefore waited for the whole backfill, and
 the athlete's dashboard was held up by data none of the feed's response
 carries.
 
 ## Decision
 
-- `syncGarminSupplements` stays the pass: the metrics-and-FTP refresh, then the
+- The former pass: the metrics-and-FTP refresh, then the
   sequential, rate-limit-aware, watermark-resumable daily-health backfill.
 - `startGarminSupplements(userId, pass)` starts that pass in the background and
   returns at once. The caller does not await it, so its response is written as

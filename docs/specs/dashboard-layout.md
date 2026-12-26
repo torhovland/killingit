@@ -86,7 +86,7 @@ estimated FTP over the same window. The data comes from `GET /api/fitness`; see
 
 ## Settings page
 
-Configures the display time zone, Garmin credentials, OpenRouter (API key and
+Configures the display time zone, Garmin connection, OpenRouter (API key and
 model), the plan regeneration actions (start a new season or update the
 existing one), and an install section that explains the PWA install state and
 the browser action when no prompt is available. The time zone is an IANA zone stored on

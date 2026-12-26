@@ -8,7 +8,7 @@
 
 ## Context
 
-The app stores two secrets at rest: the Garmin username and password in
+The app stores two secrets at rest: the Garmin credentials in
 `garmin_connections`, and the OpenRouter API key in `llm_settings`. Both used
 `apps/api/src/crypto/credentials.ts`, which derived the AES-256-GCM key with a
 bare SHA-256 of the environment passphrase and encrypted without additional

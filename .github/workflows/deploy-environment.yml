@@ -22,18 +22,22 @@ on:
         description: Pushed API image tagged with the deployed commit.
         required: true
         type: string
-      garmin_image:
-        description: Pushed Garmin sidecar image tagged with the deployed commit.
-        required: true
-        type: string
       api_service:
         description: Cloud Run API service name.
         required: true
         type: string
-      garmin_service:
-        description: Cloud Run Garmin sidecar service name.
+      garmin_oauth_client_id:
+        description: Garmin OAuth client ID (empty when the environment has no Garmin app).
         required: true
         type: string
+      garmin_oauth_redirect_uri:
+        description: Garmin OAuth redirect URI (empty when the environment has no Garmin app).
+        required: true
+        type: string
+      garmin_synthetic_data:
+        description: Seed synthetic Garmin activities and health data (non-production only).
+        required: true
+        type: boolean
       cors_origin:
         description: Web origin the API allows.
         required: true
@@ -76,7 +80,13 @@ on:
         description: Auth0 subject of the environment's admin (may be empty).
         required: true
       GARMIN_CREDENTIALS_KEY:
-        description: Passphrase for encrypting Garmin credentials at rest.
+        description: Passphrase for encrypting Garmin OAuth tokens at rest.
+        required: true
+      GARMIN_OAUTH_CLIENT_SECRET:
+        description: Garmin OAuth client secret (may be empty in test).
+        required: true
+      GARMIN_WEBHOOK_TOKEN:
+        description: Secret path token for Garmin push webhook URLs (may be empty in test).
         required: true
       LLM_CREDENTIALS_KEY:
         description: Passphrase for encrypting the OpenRouter API key at rest.
@@ -124,45 +134,6 @@ jobs:
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
 
-      - name: Deploy Garmin sidecar to Cloud Run (${{ inputs.environment_name }})
-        id: garmin
-        run: |
-          gcloud run deploy ${{ inputs.garmin_service }} \
-            --image ${{ inputs.garmin_image }} \
-            --project ${{ vars.GCP_PROJECT }} \
-            --region us-central1 \
-            --platform managed \
-            --no-allow-unauthenticated \
-            --memory 1Gi \
-            --concurrency 4 \
-            --max-instances 1 \
-            --timeout 300 \
-            --quiet
-
-          url="$(gcloud run services describe ${{ inputs.garmin_service }} \
-            --project ${{ vars.GCP_PROJECT }} \
-            --region us-central1 \
-            --format='value(status.url)')"
-          echo "url=${url}" >> "$GITHUB_OUTPUT"
-
-      - name: Allow the API to invoke the Garmin sidecar (${{ inputs.environment_name }})
-        run: |
-          # Use the API's configured runtime service account, or the Compute
-          # Engine default service account when --service-account is unset.
-          api_sa="$(gcloud run services describe ${{ inputs.api_service }} \
-            --project ${{ vars.GCP_PROJECT }} \
-            --region us-central1 \
-            --format='value(spec.template.spec.serviceAccountName)')"
-          if [[ -z "${api_sa}" ]]; then
-            api_sa="${{ vars.GCP_PROJECT_NUMBER }}-compute@developer.gserviceaccount.com"
-          fi
-          gcloud run services add-iam-policy-binding ${{ inputs.garmin_service }} \
-            --project ${{ vars.GCP_PROJECT }} \
-            --region us-central1 \
-            --member="serviceAccount:${api_sa}" \
-            --role=roles/run.invoker \
-            --quiet
-
       - name: Deploy API to Cloud Run (${{ inputs.environment_name }})
         run: |
           gcloud run deploy ${{ inputs.api_service }} \
@@ -178,8 +149,11 @@ jobs:
             --set-env-vars "AUTH0_ISSUER=${{ vars.AUTH0_ISSUER }}" \
             --set-env-vars "AUTH0_AUDIENCE=${{ vars.AUTH0_AUDIENCE }}" \
             --set-env-vars "ADMIN_AUTH_SUBJECT=${{ secrets.ADMIN_AUTH_SUBJECT }}" \
-            --set-env-vars "GARMIN_SIDECAR_URL=${{ steps.garmin.outputs.url }}" \
-            --set-env-vars "GARMIN_SIDECAR_AUDIENCE=${{ steps.garmin.outputs.url }}" \
+            --set-env-vars "GARMIN_OAUTH_CLIENT_ID=${{ inputs.garmin_oauth_client_id }}" \
+            --set-env-vars "GARMIN_OAUTH_CLIENT_SECRET=${{ secrets.GARMIN_OAUTH_CLIENT_SECRET }}" \
+            --set-env-vars "GARMIN_OAUTH_REDIRECT_URI=${{ inputs.garmin_oauth_redirect_uri }}" \
+            --set-env-vars "GARMIN_WEBHOOK_TOKEN=${{ secrets.GARMIN_WEBHOOK_TOKEN }}" \
+            --set-env-vars "GARMIN_SYNTHETIC_DATA=${{ inputs.garmin_synthetic_data }}" \
             --set-env-vars "GARMIN_CREDENTIALS_KEY=${{ secrets.GARMIN_CREDENTIALS_KEY }}" \
             --set-env-vars "LLM_CREDENTIALS_KEY=${{ secrets.LLM_CREDENTIALS_KEY }}"
 

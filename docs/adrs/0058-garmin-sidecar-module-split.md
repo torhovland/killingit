@@ -1,14 +1,14 @@
 # ADR 0058: Split the Garmin sidecar by concern and share one failure boundary
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0070 (sidecar removed)
 - **Date:** 2026-11-14
 - **Deciders:** torhovland
-- **Related:** issue #339, `docs/specs/garmin-sidecar-modules.md`, ADR 0057,
+- **Related:** issue #339, `docs/specs/garmin-activity-integration.md`, ADR 0057,
   ADR 0035
 
 ## Context
 
-`services/garmin/app.py` held the FastAPI app, the request models, login and
+services/garmin/app.py held the FastAPI app, the request models, login and
 token-store handling, activity-summary mapping, detail samples, laps, strength
 sets, body composition, historic FTP and daily health in one 1,145-line module.
 Two kinds of duplication had grown with it:
@@ -79,8 +79,8 @@ Split the sidecar into one module per concern and share the failure handling.
   `rate_limited()`. Both are one line, and the test suite covers the mapping
   itself, so the failure policy is one place rather than one copy per call.
 - A new module has three registration points: the Dockerfile's `COPY`, the
-  `pyproject.toml` pytest `testpaths` and mypy `files`. The spec lists them, and
-  `bun run check:garmin` fails when a test module is not collected.
+  pyproject.toml pytest `testpaths` and mypy `files`. The spec lists them, and
+  the removed sidecar check fails when a test module is not collected.
 - `app.py` cannot use `from __future__ import annotations`: FastAPI resolves the
   annotations of the wrapped route through the decorator's module globals, so a
   string annotation such as `"Credentials"` would be looked up in `errors.py`.

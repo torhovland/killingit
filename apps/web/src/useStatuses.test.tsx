@@ -103,7 +103,7 @@ function StatusesProbe({ statusSource }: { statusSource?: string }) {
           statuses.setData((previous) =>
             previous === null
               ? previous
-              : { ...previous, garmin: { connected: false } },
+              : { ...previous, garmin: { connected: false, available: true } },
           )
         }
       >

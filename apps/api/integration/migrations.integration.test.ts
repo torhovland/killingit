@@ -297,4 +297,64 @@ describe("migrations", () => {
       { column_name: "season_model", is_nullable: "NO" },
     ]);
   });
+
+  it("drops stored Garmin passwords and the daily sync watermarks", async () => {
+    const legacy = await dbUserStore.ensureUser("auth0|legacy-garmin-password");
+    // Restore the pre-0068 tables so the migration runs against the credential
+    // rows an existing database may still hold.
+    await db.execute(
+      sql`drop table if exists garmin_push_events, garmin_oauth_states, garmin_connections cascade`,
+    );
+    await db.execute(sql`
+      create table garmin_connections (
+        id serial primary key,
+        user_id integer not null references users(id) on delete cascade,
+        username_encrypted text not null,
+        password_encrypted text not null,
+        updated_at timestamptz not null default now()
+      )
+    `);
+    await db.execute(
+      sql`create unique index garmin_connections_user_id_idx on garmin_connections (user_id)`,
+    );
+    await db.execute(sql`
+      create table garmin_daily_sync (
+        user_id integer not null references users(id) on delete cascade,
+        date text not null,
+        synced_at timestamptz not null default now(),
+        primary key (user_id, date)
+      )
+    `);
+    await db.execute(
+      sql`insert into garmin_connections
+            (user_id, username_encrypted, password_encrypted)
+          values (${legacy.id}, 'legacy-user', 'legacy-password')`,
+    );
+    await db.execute(
+      sql`insert into garmin_daily_sync (user_id, date)
+          values (${legacy.id}, '2026-12-01')`,
+    );
+
+    await applyMigration("0068");
+
+    const connections = await db.execute<{ count: number }>(
+      sql`select count(*)::int as count from garmin_connections`,
+    );
+    expect(connections.rows[0]?.count).toBe(0);
+    const columns = await db.execute<{ column_name: string }>(sql`
+      select column_name
+      from information_schema.columns
+      where table_schema = 'public' and table_name = 'garmin_connections'
+      order by column_name
+    `);
+    const names = columns.rows.map((row) => row.column_name);
+    expect(names).toContain("garmin_user_id");
+    expect(names).toContain("access_token_encrypted");
+    expect(names).toContain("refresh_token_encrypted");
+    expect(names).not.toContain("username_encrypted");
+    expect(names).not.toContain("password_encrypted");
+    const tables = await listPublicTables();
+    expect(tables).not.toContain("garmin_daily_sync");
+    expect(tables).toContain("garmin_push_events");
+  });
 });

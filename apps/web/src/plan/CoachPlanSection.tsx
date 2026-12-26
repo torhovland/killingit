@@ -14,7 +14,7 @@ import { Card } from "../components/Card";
 interface CoachPlanSectionProps {
   /** Increment after answers are saved so the section regenerates the plan. */
   refreshKey: number;
-  /** Garmin and OpenRouter must both be configured to generate a plan. */
+  /** An OpenRouter key must be configured to generate a plan from stored activities. */
   ready: boolean;
   /** Whether the athlete wants the food log and its calorie panel. */
   dietAdvice?: boolean;
@@ -78,7 +78,8 @@ export function CoachPlanSection({
           className="flex flex-wrap items-center justify-between gap-2 rounded p-3 text-base"
         >
           <span className="text-muted-foreground">
-            Connect Garmin and OpenRouter to generate your training plan.
+            Add an OpenRouter API key in Settings to generate your training
+            plan.
           </span>
           <Button
             type="button"

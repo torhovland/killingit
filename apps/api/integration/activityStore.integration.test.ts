@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { Activity } from "@killingit/shared";
 import {
   loadStoredActivityFeed,
-  saveStoredActivities,
+  recordGarminActivity,
 } from "../src/coaching/activityStore.js";
 import { deleteImportedActivity } from "../src/coaching/deletions.js";
 import { saveAnalysis } from "../src/llm/analysisStore.js";
@@ -52,12 +52,14 @@ function syncedActivity(
 describe("stored activity rows", () => {
   it("stores one row per activity and updates a re-synced activity in place", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-rows");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
-    ]);
-    await saveStoredActivities(user.id, [
+    );
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z", "Renamed ride"),
-    ]);
+    );
 
     const feed = await loadStoredActivityFeed(user.id, "samples");
 
@@ -69,9 +71,10 @@ describe("stored activity rows", () => {
 
   it("refreshes every stored column from a full re-sync", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-all-columns");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
-    ]);
+    );
     const resynced: Activity = {
       ...syncedActivity(1, "2026-10-02T08:00:00Z", "Renamed ride"),
       type: "running",
@@ -102,7 +105,7 @@ describe("stored activity rows", () => {
         },
       ],
     };
-    await saveStoredActivities(user.id, [resynced]);
+    await recordGarminActivity(user.id, resynced);
 
     const [activity] = (await loadStoredActivityFeed(user.id, "samples"))
       .activities;
@@ -138,23 +141,13 @@ describe("stored activity rows", () => {
       ],
       strengthSets: [{ setType: "active", repetitions: 10, exercises: [] }],
     };
-    await saveStoredActivities(user.id, [full]);
-    const previous = (await loadStoredActivityFeed(user.id, "samples"))
-      .activities;
+    await recordGarminActivity(user.id, full);
 
-    // The sidecar skips the bulk calls for an activity the API already stores,
-    // so the re-sync returns its renamed summary with no samples, laps or sets.
-    await saveStoredActivities(
-      user.id,
-      [
-        {
-          ...syncedActivity(1, "2026-10-01T07:00:00Z", "Renamed ride"),
-          samples: [],
-        },
-      ],
-      new Set(),
-      previous,
-    );
+    // A summary-only push keeps the stored details from the earlier push.
+    await recordGarminActivity(user.id, {
+      ...syncedActivity(1, "2026-10-01T07:00:00Z", "Renamed ride"),
+      samples: [],
+    });
 
     const feed = await loadStoredActivityFeed(user.id, "samples");
     const activity = feed.activities[0];
@@ -170,9 +163,10 @@ describe("stored activity rows", () => {
 
   it("loads the sample preview and route only when they are asked for", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-preview");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
-    ]);
+    );
 
     const summary = await loadStoredActivityFeed(user.id);
     expect(summary.activities[0]?.samples).toEqual([]);
@@ -190,13 +184,18 @@ describe("stored activity rows", () => {
   it("filters and orders every preview scope the same way", async () => {
     const owner = await dbUserStore.ensureUser("auth0|activity-scope-owner");
     const other = await dbUserStore.ensureUser("auth0|activity-scope-other");
-    await saveStoredActivities(owner.id, [
+    await recordGarminActivity(
+      owner.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
+    );
+    await recordGarminActivity(
+      owner.id,
       syncedActivity(2, "2026-10-03T07:00:00Z"),
-    ]);
-    await saveStoredActivities(other.id, [
+    );
+    await recordGarminActivity(
+      other.id,
       syncedActivity(3, "2026-10-05T07:00:00Z"),
-    ]);
+    );
 
     for (const scope of ["none", "route", "samples"] as const) {
       const feed = await loadStoredActivityFeed(owner.id, scope);
@@ -206,11 +205,15 @@ describe("stored activity rows", () => {
 
   it("keeps the stored history newest first and drops a deleted activity", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-deletion");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
+    );
+    await recordGarminActivity(
+      user.id,
       syncedActivity(2, "2026-10-03T07:00:00Z"),
-    ]);
-    await saveStoredActivities(user.id, [], new Set(["2"]));
+    );
+    await deleteImportedActivity(user.id, "2");
 
     const feed = await loadStoredActivityFeed(user.id);
 
@@ -219,9 +222,10 @@ describe("stored activity rows", () => {
 
   it("removes the activity and its coach work when the athlete deletes it", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-delete-row");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
-    ]);
+    );
     await saveAnalysis({
       userId: user.id,
       activityId: 1,
@@ -244,9 +248,10 @@ describe("stored activity rows", () => {
 
   it("attaches the stored analysis and athlete comment to the feed", async () => {
     const user = await dbUserStore.ensureUser("auth0|activity-coach-work");
-    await saveStoredActivities(user.id, [
+    await recordGarminActivity(
+      user.id,
       syncedActivity(1, "2026-10-01T07:00:00Z"),
-    ]);
+    );
     await saveAnalysis({
       userId: user.id,
       activityId: 1,

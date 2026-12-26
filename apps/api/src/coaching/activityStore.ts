@@ -10,6 +10,7 @@ import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "../db/index.js";
 import { activities, type NewActivityRow } from "../db/schema.js";
+import { loadDeletedActivityIds } from "./deletions.js";
 import { downsample } from "../lib/downsample.js";
 import { loadAnalyses, type StoredAnalysis } from "../llm/analysisStore.js";
 import {
@@ -265,7 +266,7 @@ export async function loadStoredActivityFeed(
  * activity it already has, so the stored preview is what keeps that activity's
  * samples, route, laps and sets from being blanked by the empty payload.
  */
-export async function saveStoredActivities(
+async function saveStoredActivities(
   userId: number,
   synced: readonly Activity[],
   deletedIds: ReadonlySet<string> = new Set(),
@@ -305,6 +306,57 @@ export async function saveStoredActivities(
         );
     }
   });
+}
+
+/**
+ * Stores one activity from a Garmin push notification (summary or details).
+ * A summary-only push keeps the stored samples, route, laps and sets; a later
+ * details push fills them in. A locally deleted activity stays deleted.
+ */
+export async function recordGarminActivity(
+  userId: number,
+  activity: Activity,
+): Promise<void> {
+  const [deletedIds, stored] = await Promise.all([
+    loadDeletedActivityIds(userId, "garmin"),
+    loadStoredChannels(userId, activity.id),
+  ]);
+  if (deletedIds.has(String(activity.id))) {
+    return;
+  }
+  await saveStoredActivities(
+    userId,
+    [activity],
+    deletedIds,
+    stored === undefined ? [] : [stored],
+  );
+}
+
+async function loadStoredChannels(
+  userId: number,
+  activityId: number,
+): Promise<StoredActivityPreview | undefined> {
+  const rows = await db
+    .select(samplePreviewColumns)
+    .from(activities)
+    .where(
+      and(eq(activities.userId, userId), eq(activities.activityId, activityId)),
+    )
+    .limit(1);
+  const row = rows[0];
+  if (row === undefined) {
+    return undefined;
+  }
+  return {
+    id: row.activityId,
+    sampleCount: row.sampleCount,
+    samples: row.samples,
+    route: row.route ?? undefined,
+    averagePower: row.averagePower ?? undefined,
+    normalizedPower: row.normalizedPower ?? undefined,
+    laps: row.laps ?? undefined,
+    strengthSets: row.strengthSets ?? undefined,
+  };
 }
 
 /** Applies the coach's analyses and the athlete's feedback to one activity. */

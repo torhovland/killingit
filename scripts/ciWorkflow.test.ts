@@ -90,12 +90,6 @@ const ALLOWED_ACTIONS = new Set([
   SETUP_ACTION,
 ]);
 
-/** The sidecar's runtime modules are hard-listed in its Dockerfile `COPY`, so a
- * module `app.py` imports but the list forgets builds green and fails on first
- * request. Importing the app once in the built image proves they resolve. */
-const GARMIN_IMAGE = "killingit-garmin:ci";
-const GARMIN_SMOKE_COMMAND = `docker run --rm ${GARMIN_IMAGE} python -c "import app"`;
-
 function usesSetupAction(job: WorkflowJob | undefined): boolean {
   return (job?.steps ?? []).some((step) => step.uses === SETUP_ACTION);
 }
@@ -190,8 +184,8 @@ describe("build job", () => {
   it("builds the same Dockerfile and context pairs as the deploy", async () => {
     const ciBuilds = ciImageBuilds();
     const deployBuilds = deployImageBuilds();
-    expect(ciBuilds).toHaveLength(2);
-    expect(deployBuilds).toHaveLength(2);
+    expect(ciBuilds).toHaveLength(1);
+    expect(deployBuilds).toHaveLength(1);
 
     // A later edit may not drop an image here or point the gate at a different
     // Dockerfile than the one the deploy builds.
@@ -202,24 +196,6 @@ describe("build job", () => {
       const dockerfile = Bun.file(path.join(REPO_ROOT, build.file));
       expect(await dockerfile.exists()).toBe(true);
     }
-  });
-
-  it("imports the Garmin sidecar from the image it builds", () => {
-    const steps = buildSteps();
-    const buildAt = steps.findIndex((step) =>
-      step.run?.startsWith(
-        `docker build --file services/garmin/Dockerfile --tag ${GARMIN_IMAGE} `,
-      ),
-    );
-    const smokeAt = steps.findIndex(
-      (step) => step.run === GARMIN_SMOKE_COMMAND,
-    );
-
-    // The import only proves anything against the image this job just built, so
-    // the step must follow the build and must not be dropped. Retagging the
-    // build also fails here, before the image is ever run.
-    expect(buildAt).toBeGreaterThan(-1);
-    expect(smokeAt).toBe(buildAt + 1);
   });
 
   it("neither pushes nor logs in nor takes a secret", () => {
@@ -234,7 +210,7 @@ describe("build job", () => {
       expect(Object.keys(step.with ?? {})).not.toContain("build-args");
     }
 
-    // Every `run` is covered, including the sidecar's one-shot import.
+    // Every `run` is covered.
     for (const command of runCommands()) {
       expect(command).not.toMatch(/(^|\s)--(push|secret|build-arg)\b/);
       expect(command).not.toMatch(/\bdocker\s+login\b/);
@@ -244,9 +220,9 @@ describe("build job", () => {
 
   it("builds on the deploy's amd64 runner without qemu", () => {
     expect(BUILD_JOB?.["runs-on"]).toBe("ubuntu-latest");
-    for (const jobId of ["build-and-push-api", "build-and-push-garmin"]) {
-      expect(DEPLOY.jobs[jobId]?.["runs-on"]).toBe("ubuntu-latest");
-    }
+    expect(DEPLOY.jobs["build-and-push-api"]?.["runs-on"]).toBe(
+      "ubuntu-latest",
+    );
     for (const step of buildSteps()) {
       expect(step.uses ?? "").not.toContain("qemu");
     }

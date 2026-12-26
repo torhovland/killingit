@@ -13,10 +13,9 @@
     "sentry": "^0.50.0"
   },
   "scripts": {
-    "dev": "bun run db:migrate && bun run --parallel dev:web dev:api dev:garmin",
+    "dev": "bun run db:migrate && bun run --parallel dev:web dev:api",
     "dev:web": "bun run --filter @killingit/web dev",
     "dev:api": "bun run --filter @killingit/api dev",
-    "dev:garmin": "scripts/dev-garmin.sh",
     "build": "bun run --filter '*' build",
     "typecheck": "tsc -p tsconfig.scripts.json && bun run --filter '*' typecheck",
     "lint": "eslint .",
@@ -27,7 +26,6 @@
     "test:coverage": "bun run scripts/coverage.ts",
     "test:integration": "bun run --filter @killingit/api test:integration",
     "test:e2e": "playwright test --config apps/web/playwright.config.ts",
-    "check:garmin": "scripts/check-garmin.sh",
     "check:signoff": "bun run scripts/check-signoff.ts",
     "check:unused": "knip --production --include files,exports --no-progress",
     "outdated": "bun run scripts/check-outdated.ts",

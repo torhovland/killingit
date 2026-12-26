@@ -53,6 +53,7 @@ interface PublicPageDefinition {
  */
 const PUBLIC_PAGE_DEFINITIONS = {
   privacy: { path: "/privacy" },
+  oauth2: { path: "/oauth2" },
 } as const satisfies Record<string, PublicPageDefinition>;
 
 export type PublicPage = keyof typeof PUBLIC_PAGE_DEFINITIONS;

@@ -9,6 +9,29 @@ const dsn = process.env.SENTRY_DSN;
 const environment = process.env.NODE_ENV ?? "development";
 const release = process.env.SENTRY_RELEASE;
 
+/** Replaces the secret webhook token anywhere it appears in Sentry payloads. */
+function redactWebhookPath(value: string): string {
+  return value.replace(
+    /\/api\/garmin\/webhook\/[^/?#\s]+/g,
+    "/api/garmin/webhook/[redacted]",
+  );
+}
+
+type ScrubbableEvent = {
+  request?: { url?: string };
+  transaction?: string;
+};
+
+function scrubEvent<T extends ScrubbableEvent>(event: T): T {
+  if (event.request?.url !== undefined) {
+    event.request.url = redactWebhookPath(event.request.url);
+  }
+  if (event.transaction !== undefined) {
+    event.transaction = redactWebhookPath(event.transaction);
+  }
+  return event;
+}
+
 export function withSentry(app: Hono): Hono {
   if (!dsn) {
     return app;
@@ -23,6 +46,8 @@ export function withSentry(app: Hono): Hono {
       environment,
       ...(release ? { release } : {}),
       tracesSampleRate: 1.0,
+      beforeSend: scrubEvent,
+      beforeSendTransaction: scrubEvent,
     }),
   );
 

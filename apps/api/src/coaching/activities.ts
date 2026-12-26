@@ -1,4 +1,9 @@
 import { zonedDateTime } from "@killingit/shared";
+import { processGarminPushEvents } from "../garmin/push/processor.js";
+import {
+  seedSyntheticGarminData,
+  syntheticGarminDataEnabled,
+} from "../garmin/synthetic.js";
 import { AthleteFacingError } from "../http/errors.js";
 import { loadLlmClient, type LlmClient } from "../llm/client.js";
 import type { LlmProvider } from "../llm/openrouter.js";
@@ -6,7 +11,7 @@ import { shareActivityAnalysis } from "./analysisRuns.js";
 import { analyzeMissing, loadAnalysisInputs } from "./feed/analysis.js";
 import { LlmCredentialsError } from "./feed/errors.js";
 import { assembleFeed, type ActivityFeed } from "./feed/presenter.js";
-import { loadGarminCredentials, syncFeed } from "./feed/sync.js";
+import { loadStoredActivityFeed } from "./activityStore.js";
 
 interface AnalyzeActivitiesOptions {
   userId: number;
@@ -26,8 +31,9 @@ interface AnalyzeActivitiesOptions {
 
 /** The phase implementations behind one feed load, injectable for tests. */
 interface ActivityFeedPhases {
-  loadGarminCredentials: typeof loadGarminCredentials;
-  syncFeed: typeof syncFeed;
+  processGarminEvents: typeof processGarminPushEvents;
+  loadStoredFeed: typeof loadStoredActivityFeed;
+  seedSynthetic?: (userId: number, today: string) => Promise<void>;
   loadAnalysisInputs: typeof loadAnalysisInputs;
   analyzeMissing: typeof analyzeMissing;
   assembleFeed: typeof assembleFeed;
@@ -35,8 +41,9 @@ interface ActivityFeedPhases {
 }
 
 const ACTIVITY_FEED_PHASES: ActivityFeedPhases = {
-  loadGarminCredentials,
-  syncFeed,
+  processGarminEvents: processGarminPushEvents,
+  loadStoredFeed: loadStoredActivityFeed,
+  seedSynthetic: seedSyntheticGarminData,
   loadAnalysisInputs,
   analyzeMissing,
   assembleFeed,
@@ -44,9 +51,10 @@ const ACTIVITY_FEED_PHASES: ActivityFeedPhases = {
 };
 
 /**
- * Syncs the latest Garmin activities and returns them with cached-or-fresh
- * coach analyses. Before an LLM is configured, activities are returned without
- * analyses so the Garmin sync remains useful.
+ * Loads the stored activities with cached-or-fresh coach analyses. Official
+ * Garmin push notifications fill the activity rows; a visit first drains any
+ * queued pushes and then returns the stored history. Before an LLM is
+ * configured, activities are returned without analyses.
  *
  * Overlapping callers share one pass, so a plan run that starts while the
  * dashboard is analysing activities waits for that pass and plans from the
@@ -74,24 +82,32 @@ async function loadAnalyzedActivitiesOnce(
   today: string,
   phases: ActivityFeedPhases,
 ): Promise<ActivityFeed> {
-  const credentials = await phases.loadGarminCredentials(options.userId);
-
-  const synced = await phases.syncFeed({
-    userId: options.userId,
-    credentials,
-    today,
-    limit: options.limit,
-  });
+  try {
+    await phases.processGarminEvents();
+  } catch (err) {
+    console.error("[garmin] could not process queued pushes:", err);
+  }
+  let stored = await phases.loadStoredFeed(options.userId, "samples");
+  if (
+    stored.activities.length === 0 &&
+    syntheticGarminDataEnabled() &&
+    phases.seedSynthetic !== undefined
+  ) {
+    await phases.seedSynthetic(options.userId, today);
+    stored = await phases.loadStoredFeed(options.userId, "samples");
+  }
+  const history = stored.activities;
+  const latest = history.slice(0, options.limit);
   const inputs = await phases.loadAnalysisInputs(
     options.userId,
-    synced.history,
+    history,
     today,
     options.timezone,
   );
   const llm = await loadDailyLlmClient(options.userId, phases);
   if (llm === null) {
     return phases.assembleFeed({
-      history: synced.history,
+      history,
       inputs,
       model: null,
       analyses: [],
@@ -105,7 +121,7 @@ async function loadAnalyzedActivitiesOnce(
     provider,
     apiKey: llm.apiKey,
     model: llm.dailyModel,
-    latest: synced.latest,
+    latest,
     refresh: options.refresh,
     reanalyzeActivityIds: new Set(options.reanalyzeActivityIds ?? []),
     inputs,
@@ -113,7 +129,7 @@ async function loadAnalyzedActivitiesOnce(
     timezone: options.timezone,
   });
   return phases.assembleFeed({
-    history: synced.history,
+    history,
     inputs,
     model: llm.dailyModel,
     analyses: outcomes.map((outcome) => outcome.activity),
@@ -123,8 +139,8 @@ async function loadAnalyzedActivitiesOnce(
 
 /**
  * Loads the account's daily client, keeping the feed's credential contract: a
- * retired model stays athlete-facing, while any other failure is reported as an
- * unavailable OpenRouter credential instead of a generic server error.
+ * retired model stays athlete-facing, while any other failure is reported as
+ * an unavailable OpenRouter credential instead of a generic server error.
  */
 async function loadDailyLlmClient(
   userId: number,

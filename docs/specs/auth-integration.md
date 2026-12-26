@@ -168,8 +168,8 @@ only replaces that module.
   bypasses the Auth0 token cache (`cacheMode: "off"`), and retries the request
   once. This covers the two-hour web-token lifetime boundary where the cached
   token has expired but the SDK has not renewed it yet. A third-party
-  connection the athlete must fix is never a `401` (`garmin_not_connected`,
-  `garmin_auth_failed`, `llm_key_invalid`), so the retry never fires for it;
+  credential the athlete must fix is never a `401` (`llm_key_invalid`), so the
+  retry never fires for it;
   see `docs/specs/api-errors.md` and ADR 0036.
 - **The router leaves the Auth0 callback URL alone while auth loads.** Auth0
   returns to the origin root with `code` (or `error`) and `state` in the query

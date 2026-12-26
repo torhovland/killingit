@@ -60,3 +60,6 @@ benchmarks/prompts/reports/
 # Season simulation scratch files. The report and the two real result files are committed.
 benchmarks/season-simulation/state-*.json
 benchmarks/season-simulation/results-*-smoke*.json
+
+# Local Garmin API app credentials, never committed.
+garmin.local

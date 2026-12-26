@@ -35,24 +35,24 @@ export function ActivitiesPage() {
   }, [feed.syncing, setStatus]);
 
   useEffect(() => {
-    if (!statuses.garmin?.connected) {
+    if (!auth.isAuthenticated) {
       return;
     }
     void loadAnalyses();
-  }, [statuses.garmin?.connected, loadAnalyses]);
+  }, [auth.isAuthenticated, loadAnalyses]);
 
   if (!auth.isAuthenticated) {
     return null;
   }
 
-  // A sync only asks the coach to analyse the workouts when a model is set up.
+  // A refresh asks the coach to analyse new workouts when a model is set up.
   const syncLabel = feed.syncing
     ? statuses.llm?.configured
       ? "Coach is thinking…"
-      : "Syncing…"
+      : "Loading…"
     : statuses.llm?.configured
-      ? "Sync & re-analyze"
-      : "Sync activities";
+      ? "Refresh & re-analyze"
+      : "Refresh activities";
   // An open confirmation shows the manual-activity error inside itself, so the
   // page does not announce the same failure twice.
   const errorMessage =
@@ -81,7 +81,6 @@ export function ActivitiesPage() {
           onClick={() =>
             void feed.loadAnalyses(statuses.llm?.configured ?? false)
           }
-          disabled={!statuses.garmin?.connected}
         >
           {syncLabel}
         </SubmitButton>
@@ -92,7 +91,9 @@ export function ActivitiesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border bg-muted p-3 text-base">
             <span className="text-muted-foreground">
               {!statuses.garmin?.connected
-                ? "Connect Garmin in Settings to import activities."
+                ? statuses.garmin?.available === false
+                  ? "Garmin connection is not available in this environment. Activities arrive from synthetic data or manual entries."
+                  : "Connect Garmin in Settings to import activities."
                 : "Add an OpenRouter key in Settings to get coach analyses."}
             </span>
             <Button
@@ -140,8 +141,8 @@ export function ActivitiesPage() {
       {feed.syncing && (
         <p className="text-base text-muted-foreground" aria-live="polite">
           {statuses.llm?.configured
-            ? "Syncing Garmin and asking the coach to analyse your workouts…"
-            : "Syncing Garmin activities…"}
+            ? "Loading activities and asking the coach to analyse your workouts…"
+            : "Loading activities…"}
         </p>
       )}
 

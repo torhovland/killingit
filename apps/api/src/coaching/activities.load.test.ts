@@ -73,11 +73,9 @@ function phaseSpies(
     Promise.resolve(client()),
 ) {
   return {
-    loadGarminCredentials: mock(() =>
-      Promise.resolve({ username: "athlete", password: "secret" }),
-    ),
-    syncFeed: mock(() =>
-      Promise.resolve({ latest: [activity], history: [analyzed] }),
+    processGarminEvents: mock(() => Promise.resolve(0)),
+    loadStoredFeed: mock(() =>
+      Promise.resolve({ model: null, activities: [analyzed] }),
     ),
     loadAnalysisInputs: mock(() => Promise.resolve(inputs())),
     analyzeMissing: mock(
@@ -102,7 +100,7 @@ function phases(spies: ReturnType<typeof phaseSpies>): Phases {
 }
 
 describe("loadAnalyzedActivities", () => {
-  it("returns the synced feed without analyses when no LLM is configured", async () => {
+  it("returns the stored feed without analyses when no LLM is configured", async () => {
     const spies = phaseSpies(() => Promise.resolve(null));
     const result = await loadAnalyzedActivities(
       {
@@ -116,12 +114,8 @@ describe("loadAnalyzedActivities", () => {
     );
 
     expect(result).toEqual(feed);
-    expect(spies.syncFeed).toHaveBeenCalledWith({
-      userId: 9001,
-      credentials: { username: "athlete", password: "secret" },
-      today: "2026-11-12",
-      limit: 20,
-    });
+    expect(spies.processGarminEvents).toHaveBeenCalled();
+    expect(spies.loadStoredFeed).toHaveBeenCalledWith(9001, "samples");
     expect(spies.loadLlmClient).toHaveBeenCalledWith(9001, "daily");
     expect(spies.analyzeMissing).not.toHaveBeenCalled();
     expect(spies.assembleFeed).toHaveBeenCalledWith({
@@ -130,6 +124,40 @@ describe("loadAnalyzedActivities", () => {
       model: null,
       analyses: [],
     });
+  });
+
+  it("seeds synthetic data when the non-production flag is on and the feed is empty", async () => {
+    const original = process.env.GARMIN_SYNTHETIC_DATA;
+    process.env.GARMIN_SYNTHETIC_DATA = "true";
+    try {
+      const spies = phaseSpies(() => Promise.resolve(null));
+      let calls = 0;
+      spies.loadStoredFeed.mockImplementation(() => {
+        calls += 1;
+        return Promise.resolve({
+          model: null,
+          activities: calls === 1 ? [] : [analyzed],
+        });
+      });
+      const seedSynthetic = mock(() => Promise.resolve());
+      const result = await loadAnalyzedActivities(
+        {
+          userId: 9007,
+          limit: 20,
+          refresh: false,
+          today: "2026-11-12",
+        },
+        { ...phases(spies), seedSynthetic },
+      );
+      expect(seedSynthetic).toHaveBeenCalledWith(9007, "2026-11-12");
+      expect(result).toEqual(feed);
+    } finally {
+      if (original === undefined) {
+        delete process.env.GARMIN_SYNTHETIC_DATA;
+      } else {
+        process.env.GARMIN_SYNTHETIC_DATA = original;
+      }
+    }
   });
 
   it("analyses with the account's daily client and assembles the returned feed", async () => {
@@ -155,7 +183,7 @@ describe("loadAnalyzedActivities", () => {
         provider: clientProvider,
         apiKey: "decrypted-key",
         model: "daily-model",
-        latest: [activity],
+        latest: [analyzed],
         refresh: false,
       }),
     );

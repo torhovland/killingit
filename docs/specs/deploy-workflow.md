@@ -20,12 +20,13 @@ themselves are unchanged.
 `deploy.yml` owns the trigger, the CI gate, the two image builds and the two
 environment jobs. One reusable workflow,
 `.github/workflows/deploy-environment.yml`, holds the pipeline both
-environments run: checkout, Google Cloud auth, migrations, Garmin sidecar
-deploy, IAM binding, API deploy, web build and Pages publish, in that order.
+environments run: checkout, Google Cloud auth, migrations, API deploy, web
+build and Pages publish, in that order.
 
 A caller job passes everything the environment varies as inputs: the deployed
-commit, the two image outputs, the Cloud Run service names, the CORS origin, the
-Pages project, the web API URL and `VITE_APP_ENV`. It maps the environment's
+commit, the API image output, the Cloud Run service name, the CORS origin, the
+Pages project, the web API URL, `VITE_APP_ENV` and the Garmin OAuth/synthetic
+settings. It maps the environment's
 secrets explicitly under `on.workflow_call.secrets`; no secret is inherited
 implicitly. Both caller jobs keep their `if`, `needs`, per-environment
 `concurrency` and job-level `permissions` (`contents: read`, `id-token: write`,
@@ -145,8 +146,8 @@ the deployments were pinned to a SHA.
   cancelled by a queued one.
 - The production caller selects the `production` environment, whose protection
   rules gate the whole called pipeline.
-- The called workflow runs migrations, the Garmin sidecar deploy, the IAM
-  binding and the API deploy before it builds and publishes the web.
+- The called workflow runs migrations and the API deploy before it builds and
+  publishes the web.
 - Every Bun installation in the workflows reads `.bun-version`, so the deploy
   cannot install a release other than the one CI verified.
 - `scripts/deployWorkflow.test.ts` asserts these invariants, including that

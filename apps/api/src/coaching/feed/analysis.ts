@@ -10,7 +10,7 @@ import {
 } from "@killingit/shared";
 import { loadDietContext } from "../../diet/context.js";
 import type { DietPromptContext } from "../../diet/summary.js";
-import { GARMIN_DAILY_SYNC_WINDOW_DAYS } from "../../garmin/dailySync.js";
+import { DAILY_HEALTH_WINDOW_DAYS } from "../../metrics/dailyMetrics.js";
 import { mapWithConcurrency } from "../../lib/mapWithConcurrency.js";
 import {
   ANALYSIS_PROMPT_VERSION,
@@ -413,7 +413,7 @@ async function loadDailyHealthSafely(
   try {
     return await loadDailyHealthForUser(
       userId,
-      addDays(today, -GARMIN_DAILY_SYNC_WINDOW_DAYS),
+      addDays(today, -DAILY_HEALTH_WINDOW_DAYS),
       today,
     );
   } catch (err) {

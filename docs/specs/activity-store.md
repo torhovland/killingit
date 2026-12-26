@@ -6,7 +6,7 @@
 - **Related:** `docs/specs/activity-feed-loading.md`,
   `docs/specs/calendar-page.md`, `docs/specs/training-load.md`,
   `docs/specs/activity-local-date.md`,
-  `docs/specs/garmin-sync-known-activities.md`, ADR 0034.
+  `docs/specs/garmin-activity-integration.md`, ADR 0034.
 
 ## Goal
 
@@ -50,11 +50,10 @@ columns it needs, and let the sample preview and GPS route load on demand.
   deletion.
 - A sync writes only the activities in its own sync window, upserting each row
   and its preview. It no longer rewrites the whole history.
-- A sync skips the per-activity detail, splits and set calls for an activity the
-  API already stores, so its payload carries no samples, laps or sets. The
-  upsert keeps the stored sample preview, route, laps and sets (and the average
-  and normalized power derived from the samples) instead of blanking them; see
-  `docs/specs/garmin-sync-known-activities.md`.
+- A Garmin summary push can arrive after or before its details push; an upsert
+  without samples keeps the stored sample preview, route, laps and sets (and
+  the average and normalized power derived from the samples) instead of
+  blanking them; see `docs/specs/garmin-activity-integration.md`.
 - An activity that leaves the sync window keeps its row, analysis, comment and
   reply.
 - A locally deleted activity is deleted from `activities` immediately when the
@@ -91,7 +90,7 @@ columns it needs, and let the sample preview and GPS route load on demand.
   `loadStoredActivities`, `loadStoredActivityFeed`, `summarizeActivity`,
   `withActivityFeedback`, `MAX_ANALYZED_ACTIVITIES` and
   `MAX_PREVIEW_SAMPLES`. It replaces `coaching/feedCache.ts`.
-- `apps/api/src/coaching/feed/sync.ts`: the sync phase persists the window
+- apps/api/src/coaching/feed/sync.ts: the sync phase persists the window
   through the store; the assembly phase no longer writes a second cache copy.
 - `apps/api/src/routes/coaching/feed.ts`, `routes/calendar.ts`,
   `routes/fitness.ts`, `routes/coaching/manualActivities.ts`,

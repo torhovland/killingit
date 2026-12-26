@@ -21,7 +21,7 @@ import { getToday } from "../useToday";
 export interface CoachPlanOptions {
   /** Increment after answers are saved so the section regenerates the plan. */
   refreshKey: number;
-  /** Garmin and OpenRouter must both be configured to generate a plan. */
+  /** An OpenRouter key must be configured to generate a plan. */
   ready: boolean;
   /** Whether the athlete wants the food log and its calorie panel. */
   dietAdvice?: boolean;

@@ -4,7 +4,7 @@ import { toCoachPlanActivity } from "../llm/activityContext.js";
 import type { PlanContextInput } from "../llm/planContext.js";
 import type { AthleteAnswerContext } from "../llm/profileContext.js";
 import { loadAthleteEvents } from "../events/store.js";
-import { GARMIN_DAILY_SYNC_WINDOW_DAYS } from "../garmin/dailySync.js";
+import { DAILY_HEALTH_WINDOW_DAYS } from "../metrics/dailyMetrics.js";
 import {
   loadBodyHistoryForUser,
   loadThresholdHistoryForUser,
@@ -120,7 +120,7 @@ async function loadReplySources(
     attempt("daily health metrics", () =>
       (deps.loadDailyHealth ?? loadDailyHealthForUser)(
         userId,
-        addDays(today, -GARMIN_DAILY_SYNC_WINDOW_DAYS),
+        addDays(today, -DAILY_HEALTH_WINDOW_DAYS),
         today,
       ),
     ),

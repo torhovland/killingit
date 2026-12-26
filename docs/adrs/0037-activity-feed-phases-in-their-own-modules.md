@@ -24,9 +24,8 @@ prompt plumbing.
   `loadAnalyzedActivities` (resolve the athlete's day, join the account's shared
   analysis pass), `loadAnalyzedActivitiesOnce`, and the injectable phase set the
   tests drive.
-- `apps/api/src/coaching/feed/sync.ts` owns the Garmin sync: credential loading,
-  the activity and supplementary sync, the stored-history merge, and persisting
-  the sync window.
+- The former feed sync module owned the Garmin pull sync; ADR 0070 replaced
+  it with stored-feed loading and push ingestion.
 - `apps/api/src/coaching/feed/analysis.ts` owns the prompt inputs and the
   analysis pass: the parallel input loads, the cached-or-fresh decision, the
   estimate writes, and the fail-open readers for daily health and body history.

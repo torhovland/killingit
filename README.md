@@ -39,8 +39,10 @@ this licence was chosen. The web build emits
 - **API:** Hono + TypeScript
 - **Shared:** Zod schemas + shared types (workspace package)
 - **DB:** PostgreSQL + Drizzle ORM
-- **Garmin:** Python sidecar (FastAPI + `python-garminconnect`) — see
-  `services/garmin/` and ADR 0003.
+- **Garmin:** official Connect Developer Program OAuth 2.0 PKCE connection and
+  push webhook in the API — see `docs/specs/garmin-activity-integration.md`,
+  ADR 0070 and the privacy policy. Non-production environments use synthetic
+  data instead of connecting Garmin.
 - **LLM:** OpenRouter chat completions behind a provider-agnostic interface —
   see ADR 0004. Each athlete enters an API key and picks a model in the app.
 
@@ -54,8 +56,6 @@ packages/
   shared/    Shared Zod schemas and types
 tools/
   benchmark/ LLM benchmark harness and model-catalog grading queries
-services/
-  garmin/    Python Garmin sync sidecar (FastAPI + python-garminconnect)
 ```
 
 ## Prerequisites
@@ -63,9 +63,6 @@ services/
 - [Bun](https://bun.sh), at the release pinned in
   [`.bun-version`](.bun-version)
 - Docker (for the local Postgres database)
-- Python 3 (for the Garmin sidecar; `bun run dev` creates its virtualenv on
-  first run and installs its requirements, and `bun run check:garmin` installs
-  the sidecar's test and lint tools)
 
 ## Getting started
 
@@ -76,7 +73,7 @@ bun install
 # Start Postgres
 bun run db:up
 
-# Apply pending migrations, then run the API, web app, and Garmin sidecar
+# Apply pending migrations, then run the API and web app
 bun run dev
 ```
 
@@ -85,10 +82,11 @@ Use `bun run db:migrate` on its own when you only want to migrate.
 
 - Web: http://localhost:5173
 - API: http://localhost:3001/api
-- Garmin sidecar: http://localhost:8000
 
 The web dev server proxies `/api` requests to the API, so the frontend can call
-`/api/...` directly.
+`/api/...` directly. Local development and Test use synthetic Garmin activity
+and health data (`GARMIN_SYNTHETIC_DATA=true`) because only Production has the
+single Garmin OAuth app and callback URL.
 
 ## Environment
 
@@ -114,17 +112,15 @@ explicitly. Only Development and Test allow the override.
 
 | Command                    | Description                                    |
 | -------------------------- | ---------------------------------------------- |
-| `bun run dev`              | Migrate, then run web + api + Garmin sidecar   |
+| `bun run dev`              | Migrate, then run web + api                    |
 | `bun run dev:web`          | Run web dev server only                        |
 | `bun run dev:api`          | Run api dev server only                        |
-| `bun run dev:garmin`       | Run Garmin sidecar only                        |
 | `bun run build`            | Build all packages                             |
 | `bun run typecheck`        | Typecheck all packages                         |
 | `bun run test`             | Run all tests                                  |
 | `bun run test:coverage`    | Run tests with coverage and check the baseline |
 | `bun run test:integration` | Run database integration tests                 |
 | `bun run test:e2e`         | Run the Playwright end-to-end suite            |
-| `bun run check:garmin`     | Test and lint the Python Garmin sidecar        |
 | `bun run benchmark:llm`    | Compare OpenRouter models (see below)          |
 | `bun run db:up`            | Start Postgres (docker compose)                |
 | `bun run db:down`          | Stop Postgres                                  |
@@ -266,13 +262,12 @@ only when `VITE_SENTRY_DSN` is set at build time.
 See [`docs/adrs/0001-hosting-cloud-run-neon-cloudflare.md`](./docs/adrs/0001-hosting-cloud-run-neon-cloudflare.md)
 for the decision record. Summary:
 
-| Concern               | Service                                                               |
-| --------------------- | --------------------------------------------------------------------- |
-| API (Hono + Bun)      | Google Cloud Run (always-free tier, `us-central1`)                    |
-| Garmin sidecar        | Google Cloud Run, private (`--no-allow-unauthenticated`, IAM-invoked) |
-| Database (PostgreSQL) | Neon (free tier)                                                      |
-| Web (React + Vite)    | Cloudflare Pages                                                      |
-| CI/CD                 | GitHub Actions → test (auto, `main`) / production (manual approval)   |
+| Concern               | Service                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| API (Hono + Bun)      | Google Cloud Run (always-free tier, `us-central1`)                  |
+| Database (PostgreSQL) | Neon (free tier)                                                    |
+| Web (React + Vite)    | Cloudflare Pages                                                    |
+| CI/CD                 | GitHub Actions → test (auto, `main`) / production (manual approval) |
 
 | Environment | Domain                      |
 | ----------- | --------------------------- |
@@ -294,12 +289,11 @@ Neon database:
 
 ```sh
 scripts/agent.sh logs api --env test
-scripts/agent.sh logs garmin --env test
 scripts/agent.sh sql "SELECT * FROM users;" --env test
 scripts/agent.sh sql "DELETE FROM users WHERE id = 1;" --env test --write
 ```
 
-`logs` takes `api` (the API service) or `garmin` (the Garmin sidecar) and reads
+`logs` takes `api` (the API service) and reads
 the test environment by default. Pass `--env prod` for production and
 `--tail N` to change the 100-line limit. It reads `GCP_PROJECT` from the
 environment.
@@ -363,63 +357,65 @@ localhost; see `docs/specs/database-connection.md`.
 
 **GitHub repo secrets / variables**
 
-| Name                             | Kind   | Value                                                                                       |
-| -------------------------------- | ------ | ------------------------------------------------------------------------------------------- |
-| `GCP_PROJECT`                    | var    | `killingit`                                                                                 |
-| `GCP_PROJECT_NUMBER`             | var    | `619021024164` (used to address the default runtime service account)                        |
-| `ARTIFACT_REGISTRY`              | var    | `us-central1-docker.pkg.dev/killingit/killingit`                                            |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER` | secret | `projects/619021024164/locations/global/workloadIdentityPools/github-pool/providers/github` |
-| `GCP_SERVICE_ACCOUNT`            | secret | `github-actions-deploy@killingit.iam.gserviceaccount.com`                                   |
-| `CLOUDFLARE_API_TOKEN`           | secret | Pages:Edit token                                                                            |
-| `CLOUDFLARE_ACCOUNT_ID`          | secret | Cloudflare account ID                                                                       |
-| `CF_PAGES_TEST`                  | var    | `killingit-web-test`                                                                        |
-| `CF_PAGES_PROD`                  | var    | `killingit-web-prod`                                                                        |
-| `TEST_API_URL`                   | var    | test Cloud Run service URL                                                                  |
-| `PROD_API_URL`                   | var    | production Cloud Run service URL                                                            |
-| `TEST_DATABASE_URL`              | secret | Neon test branch pooled (`DATABASE_URL`)                                                    |
-| `PROD_DATABASE_URL`              | secret | Neon production branch pooled (`DATABASE_URL`)                                              |
-| `TEST_DATABASE_URL_UNPOOLED`     | secret | Neon test branch direct (`DATABASE_URL_UNPOOLED`)                                           |
-| `PROD_DATABASE_URL_UNPOOLED`     | secret | Neon production branch direct (`DATABASE_URL_UNPOOLED`)                                     |
-| `TEST_SENTRY_DSN`                | secret | Sentry DSN for the test API (`killingit-api`)                                               |
-| `PROD_SENTRY_DSN`                | secret | Sentry DSN for the production API (`killingit-api`)                                         |
-| `TEST_ADMIN_AUTH_SUBJECT`        | secret | Auth0 subject of the test environment's admin (optional; unset means no admin)              |
-| `PROD_ADMIN_AUTH_SUBJECT`        | secret | Auth0 subject of the production environment's admin (optional; unset means no admin)        |
-| `TEST_GARMIN_CREDENTIALS_KEY`    | secret | Passphrase for encrypting Garmin credentials at rest (test)                                 |
-| `PROD_GARMIN_CREDENTIALS_KEY`    | secret | Passphrase for encrypting Garmin credentials at rest (production)                           |
-| `TEST_LLM_CREDENTIALS_KEY`       | secret | Passphrase for encrypting the OpenRouter API key at rest (test)                             |
-| `PROD_LLM_CREDENTIALS_KEY`       | secret | Passphrase for encrypting the OpenRouter API key at rest (production)                       |
-| `TEST_VITE_SENTRY_DSN`           | secret | Sentry DSN for the test web build (`killingit-web`)                                         |
-| `PROD_VITE_SENTRY_DSN`           | secret | Sentry DSN for the production web build (`killingit-web`)                                   |
-| `SENTRY_AUTH_TOKEN`              | secret | Sentry org auth token for source-map upload (org-scoped)                                    |
-| `SENTRY_ORG`                     | var    | `killing-it`                                                                                |
-| `SENTRY_PROJECT`                 | var    | `killingit-web`                                                                             |
-| `AUTH0_DOMAIN`                   | var    | Auth0 tenant domain (`dev-5qhhcjppmcpsomq0.us.auth0.com`); non-secret                       |
-| `AUTH0_CLIENT_ID`                | var    | Auth0 SPA client ID (`killingit-web`); non-secret (public by design for a SPA)              |
-| `AUTH0_AUDIENCE`                 | var    | API audience `https://api.killingit.hovland.co`                                             |
-| `AUTH0_ISSUER`                   | var    | Auth0 tenant issuer (domain + trailing slash); non-secret                                   |
+| Name                              | Kind   | Value                                                                                       |
+| --------------------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| `GCP_PROJECT`                     | var    | `killingit`                                                                                 |
+| `GCP_PROJECT_NUMBER`              | var    | `619021024164` (used to address the default runtime service account)                        |
+| `ARTIFACT_REGISTRY`               | var    | `us-central1-docker.pkg.dev/killingit/killingit`                                            |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER`  | secret | `projects/619021024164/locations/global/workloadIdentityPools/github-pool/providers/github` |
+| `GCP_SERVICE_ACCOUNT`             | secret | `github-actions-deploy@killingit.iam.gserviceaccount.com`                                   |
+| `CLOUDFLARE_API_TOKEN`            | secret | Pages:Edit token                                                                            |
+| `CLOUDFLARE_ACCOUNT_ID`           | secret | Cloudflare account ID                                                                       |
+| `CF_PAGES_TEST`                   | var    | `killingit-web-test`                                                                        |
+| `CF_PAGES_PROD`                   | var    | `killingit-web-prod`                                                                        |
+| `TEST_API_URL`                    | var    | test Cloud Run service URL                                                                  |
+| `PROD_API_URL`                    | var    | production Cloud Run service URL                                                            |
+| `TEST_DATABASE_URL`               | secret | Neon test branch pooled (`DATABASE_URL`)                                                    |
+| `PROD_DATABASE_URL`               | secret | Neon production branch pooled (`DATABASE_URL`)                                              |
+| `TEST_DATABASE_URL_UNPOOLED`      | secret | Neon test branch direct (`DATABASE_URL_UNPOOLED`)                                           |
+| `PROD_DATABASE_URL_UNPOOLED`      | secret | Neon production branch direct (`DATABASE_URL_UNPOOLED`)                                     |
+| `TEST_SENTRY_DSN`                 | secret | Sentry DSN for the test API (`killingit-api`)                                               |
+| `PROD_SENTRY_DSN`                 | secret | Sentry DSN for the production API (`killingit-api`)                                         |
+| `TEST_ADMIN_AUTH_SUBJECT`         | secret | Auth0 subject of the test environment's admin (optional; unset means no admin)              |
+| `PROD_ADMIN_AUTH_SUBJECT`         | secret | Auth0 subject of the production environment's admin (optional; unset means no admin)        |
+| `TEST_GARMIN_CREDENTIALS_KEY`     | secret | Passphrase for encrypting Garmin OAuth tokens at rest (test)                                |
+| `PROD_GARMIN_CREDENTIALS_KEY`     | secret | Passphrase for encrypting Garmin OAuth tokens at rest (production)                          |
+| `TEST_GARMIN_OAUTH_CLIENT_SECRET` | secret | Garmin OAuth client secret (test; optional, leave empty for synthetic mode)                 |
+| `PROD_GARMIN_OAUTH_CLIENT_SECRET` | secret | Garmin OAuth client secret (production)                                                     |
+| `TEST_GARMIN_WEBHOOK_TOKEN`       | secret | Secret path token for Garmin push URLs (test; optional)                                     |
+| `PROD_GARMIN_WEBHOOK_TOKEN`       | secret | Secret path token for Garmin push URLs (production)                                         |
+| `PROD_GARMIN_OAUTH_CLIENT_ID`     | var    | Garmin OAuth client ID (production, non-secret)                                             |
+| `PROD_GARMIN_OAUTH_REDIRECT_URI`  | var    | Registered Garmin OAuth callback URL (`https://killingit.hovland.co/oauth2`)                |
+| `TEST_LLM_CREDENTIALS_KEY`        | secret | Passphrase for encrypting the OpenRouter API key at rest (test)                             |
+| `PROD_LLM_CREDENTIALS_KEY`        | secret | Passphrase for encrypting the OpenRouter API key at rest (production)                       |
+| `TEST_VITE_SENTRY_DSN`            | secret | Sentry DSN for the test web build (`killingit-web`)                                         |
+| `PROD_VITE_SENTRY_DSN`            | secret | Sentry DSN for the production web build (`killingit-web`)                                   |
+| `SENTRY_AUTH_TOKEN`               | secret | Sentry org auth token for source-map upload (org-scoped)                                    |
+| `SENTRY_ORG`                      | var    | `killing-it`                                                                                |
+| `SENTRY_PROJECT`                  | var    | `killingit-web`                                                                             |
+| `AUTH0_DOMAIN`                    | var    | Auth0 tenant domain (`dev-5qhhcjppmcpsomq0.us.auth0.com`); non-secret                       |
+| `AUTH0_CLIENT_ID`                 | var    | Auth0 SPA client ID (`killingit-web`); non-secret (public by design for a SPA)              |
+| `AUTH0_AUDIENCE`                  | var    | API audience `https://api.killingit.hovland.co`                                             |
+| `AUTH0_ISSUER`                    | var    | Auth0 tenant issuer (domain + trailing slash); non-secret                                   |
 
 The production deploy job also requires an approval gate (or
 protected-environment rule) in the repo settings to make the manual step real.
 
-**Garmin sidecar**
+**Garmin OAuth and push**
 
-The deploy workflow builds `services/garmin/Dockerfile` and deploys it as the
-private Cloud Run services `killingit-garmin-test` / `killingit-garmin`. It:
+Production uses the Garmin Connect Developer Program app with one registered
+OAuth redirect URI (`https://killingit.hovland.co/oauth2`). Configure
+`PROD_GARMIN_OAUTH_CLIENT_ID`, `PROD_GARMIN_OAUTH_REDIRECT_URI`,
+`PROD_GARMIN_OAUTH_CLIENT_SECRET` and `PROD_GARMIN_WEBHOOK_TOKEN`. In Garmin's
+API tools, point every enabled push summary type at
+`https://<production-api-host>/api/garmin/webhook/<PROD_GARMIN_WEBHOOK_TOKEN>`.
+Test has no Garmin app and runs with `GARMIN_SYNTHETIC_DATA=true`; its Garmin
+OAuth and webhook secrets may stay empty.
 
-- deploys with `--no-allow-unauthenticated`, so only IAM-authorized callers can
-  invoke it;
-- grants `roles/run.invoker` on the sidecar to the API's runtime service
-  account (the Compute Engine default service account, since the API deploy
-  does not set `--service-account`);
-- passes the resulting URL to the API as `GARMIN_SIDECAR_URL` and
-  `GARMIN_SIDECAR_AUDIENCE`. The API mints an OIDC identity token for that
-  audience from the Cloud Run metadata server and caches it in memory.
-
-The sidecar keeps Garmin session tokens under `/tmp`, so `--max-instances 1`
-avoids repeated Garmin logins (and their 429 rate limit). Set the
-`*_GARMIN_CREDENTIALS_KEY` / `*_LLM_CREDENTIALS_KEY` repo secrets to long random
-values (e.g. `openssl rand -hex 32`); changing one makes previously stored
-ciphertext unreadable, so re-enter the affected credentials afterwards.
+Set the `*_GARMIN_CREDENTIALS_KEY` / `*_LLM_CREDENTIALS_KEY` repo secrets to
+long random values (e.g. `openssl rand -hex 32`); changing one makes previously
+stored ciphertext unreadable, so reconnect Garmin or re-enter the OpenRouter key
+afterwards.
 
 **Cloudflare DNS — `hovland.co`**
 
